@@ -1,0 +1,19 @@
+name: Jel download check
+on:
+  workflow_dispatch:
+  push:
+    paths: ['.github/workflows/jel-check.yml']
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Headers
+        run: |
+          curl -sSI https://degirmen-navoi.kz/jel/Jel-POS-Setup.exe || true
+          curl -sSI https://degirmen-navoi.kz/j/ || true
+          curl -sSI https://degirmen-navoi.kz/jel/ || true
+      - name: Download speed
+        run: |
+          curl -s -o /tmp/f.exe --max-time 120 -w 'code=%{http_code} size=%{size_download} speed=%{speed_download} time=%{time_total}\n' https://degirmen-navoi.kz/jel/Jel-POS-Setup.exe || true
+          ls -la /tmp/f.exe || true
+          head -c 300 /tmp/f.exe | od -c | head -5 || true
