@@ -262,6 +262,7 @@ body.leaving .hero::before{background:rgba(0,0,0,.72)}
  .cards{grid-template-columns:1fr}
  .it{grid-template-columns:64px 1fr auto;gap:14px}
  .it .ph{width:64px;height:64px;border-radius:12px}
+ .js .items .rv{opacity:1;translate:none;transition:none}
  .facts div{grid-template-columns:120px 1fr}
  .role{grid-template-columns:1fr}
  .role .pill{justify-self:start}
@@ -355,7 +356,7 @@ var bar=d.querySelector('.tabs .bar'),cur=-1;
 function tab(){var on=0;for(var i=0;i<cats.length;i++){if(cats[i].getBoundingClientRect().top<180)on=i}
  tabs.forEach(function(a,i){a.classList.toggle('on',i==on)});var a=tabs[on];if(!a)return;
  if(bar)bar.style.transform='translateX('+a.offsetLeft+'px) scaleX('+a.offsetWidth+')';
- if(on!=cur&&a.parentNode.scrollTo)a.parentNode.scrollTo({left:a.offsetLeft-20,behavior:cur<0?'auto':'smooth'});cur=on}
+ if(on!=cur&&a.parentNode.scrollTo)a.parentNode.scrollTo({left:a.offsetLeft-20,behavior:(cur<0||innerWidth<=700)?'auto':'smooth'});cur=on}
 addEventListener('resize',function(){cur=-2;tab()});
 var tq;addEventListener('scroll',function(){clearTimeout(tq);tq=setTimeout(tab,60)},{passive:true});tab();
 var still=matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -517,7 +518,7 @@ def page(l):
         w('<div class="cat" id="c-%s"><h3>%s</h3><div class="items">' % (c, e(t['cats'][c])))
         for m in [m for m in MENU if m['c'] == c]:
             pr = (t['from'] if m['k'] > 1 else t['one']).format(p=money(m['p']))
-            w('<a class="it" href="%s" data-app><span class="ph"><img src="%smedia/p/%s.s.webp" alt="%s" loading="lazy" width="76" height="76"></span>'
+            w('<a class="it" href="%s" data-app><span class="ph"><img src="%smedia/p/%s.s.webp" alt="%s" loading="lazy" decoding="async" width="76" height="76"></span>'
               '<span><span class="nm">%s</span><span class="ds">%s</span></span><span class="pr">%s</span></a>'
               % (app, P, m['i'], e(m['n'][l]), e(m['n'][l]), e(m['d'][l]), e(pr)))
         w('</div></div>')
