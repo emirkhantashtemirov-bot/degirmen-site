@@ -41,7 +41,7 @@ header a:hover{color:var(--cream)}
   padding:.12em .35em .28em;margin-bottom:-.18em;
   clip-path:inset(0 100% 0 0);animation:write 2.4s cubic-bezier(.55,.1,.35,1) .5s forwards}
 @keyframes write{to{clip-path:inset(0 -5% 0 0)}}
-.line{max-width:30ch;font-size:clamp(17px,1.6vw,21px);line-height:1.45;color:var(--cream-dim);
+.line{max-width:30ch;font-size:clamp(17px,1.6vw,21px);line-height:1.45;color:var(--cream-dim);text-shadow:0 1px 14px rgba(0,0,0,.6);
   opacity:0;animation:fade 1s ease 2.6s forwards}
 .more{margin-top:26px;color:var(--brass);font-size:16px;border-bottom:1px solid rgba(201,164,106,.5);padding-bottom:2px;
   opacity:0;animation:fade 1s ease 3s forwards}
@@ -63,7 +63,8 @@ header a:hover{color:var(--cream)}
   header nav{gap:18px}
   header .hide-m{display:none}
   .hero video,.hero .poster{object-position:50% 50%}
-  .sig{font-size:clamp(92px,30vw,150px)}
+  .sig{font-size:clamp(60px,21vw,112px);padding:.12em .22em .3em;margin-bottom:-.05em}
+  .hero video{filter:brightness(.5) saturate(.9)}
   .line{font-size:17px;max-width:24ch}
   .foot{padding:0 18px 20px}
 }
