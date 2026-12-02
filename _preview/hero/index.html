@@ -72,6 +72,57 @@ header a:hover{color:var(--cream)}
   .sig{animation:none;clip-path:none}
   .line,.more{animation:none;opacity:1}
 }
+/* ---------- переход в приложение: «молоко в кофе» ---------- */
+.hero video,.center{transition:transform 1.2s cubic-bezier(.65,0,.25,1),filter 1.2s ease,opacity .7s ease}
+body.leaving .hero video{transform:scale(1.07);filter:brightness(.3) saturate(.8)}
+body.leaving .center{transform:translateY(-40px);opacity:0}
+#go{position:fixed;inset:0;z-index:50;visibility:hidden;color:#2a1d15;overflow:hidden;transition:visibility 0s 1.2s}
+#go.on{visibility:visible;transition:none}
+#go .milk{position:absolute;left:0;right:0;bottom:0;top:-70px;transform:translateY(105%);
+  transition:transform 1.2s cubic-bezier(.65,0,.25,1)}
+#go.on .milk{transform:translateY(0)}
+#go .wave{position:absolute;top:0;left:0;width:200%;height:70px;animation:wave 2.6s linear infinite}
+#go .wave path{fill:#f8efe2}
+#go .body{position:absolute;top:69px;left:0;right:0;bottom:0;
+  background:radial-gradient(120% 70% at 50% 28%,#f8efe2 0,#ecdcc4 62%,#e2cdb0 100%)}
+@keyframes wave{to{transform:translateX(-50%)}}
+#go .shot{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 70%;opacity:0;transform:scale(1.06);
+  transition:opacity 1.1s ease,transform 6s cubic-bezier(.2,.6,.3,1)}
+#go.on .shot{opacity:1;transform:scale(1);transition-delay:.95s,.95s}
+#go .fade{position:absolute;inset:0;background:linear-gradient(to bottom,rgba(246,236,222,.97) 0,rgba(246,236,222,.93) 30%,rgba(246,236,222,.5) 45%,rgba(246,236,222,0) 60%),linear-gradient(to top,rgba(42,29,21,.18),rgba(42,29,21,0) 22%)}
+#go .spb{position:absolute;left:0;right:0;top:13vh;display:flex;flex-direction:column;align-items:center;gap:14px}
+#go .spk{width:86px;height:86px;color:#2a1d15;opacity:0;filter:drop-shadow(0 10px 18px rgba(92,60,30,.18))}
+#go .spk .sail{transform-box:view-box;transform-origin:32px 23px}
+#go .spk .hub{fill:#b8432c}
+#go.on .spk{animation:pop .9s cubic-bezier(.2,.8,.2,1) .75s both}
+#go.on .spk .sail{animation:sail 2.4s cubic-bezier(.3,.6,.25,1) .75s both,spin 9s linear 3.15s infinite}
+@keyframes pop{from{opacity:0;transform:translateY(14px) scale(.9)}to{opacity:1;transform:none}}
+@keyframes sail{from{transform:rotate(-200deg)}to{transform:rotate(0)}}
+@keyframes spin{to{transform:rotate(360deg)}}
+#go .spw{display:flex;gap:.42em;font-weight:500;font-size:25px;line-height:1}
+#go .spw i{font-style:normal;display:inline-block;opacity:0;transform:translateY(10px)}
+#go.on .spw i{animation:rise .7s cubic-bezier(.2,.8,.2,1) both;animation-delay:calc(1.05s + var(--i)*55ms)}
+#go .spt{font-size:12px;font-weight:500;letter-spacing:.28em;color:#7a5a3f;opacity:0}
+#go.on .spt{animation:rise .8s ease 1.6s both}
+@keyframes rise{to{opacity:1;transform:none}}
+#go .hand{position:absolute;left:50%;bottom:40px;transform:translate(-50%,12px);width:min(340px,calc(100% - 40px));
+  background:rgba(255,250,242,.92);backdrop-filter:blur(8px);border-radius:18px;padding:18px 20px;text-align:center;
+  box-shadow:0 10px 30px rgba(42,29,21,.18);opacity:0;pointer-events:none;transition:opacity .5s ease,transform .5s ease}
+#go.ready .hand{opacity:1;transform:translate(-50%,0);pointer-events:auto}
+#go .hand p{font-size:15px;line-height:1.45;color:#5c4636}
+#go .hand button{margin-top:12px;font:inherit;font-size:15px;color:#2a1d15;background:none;border:1px solid rgba(42,29,21,.35);
+  border-radius:40px;padding:9px 18px;cursor:pointer}
+#go .hand button:hover{border-color:#2a1d15}
+#go:not(.on) .spb,#go:not(.on) .shot{opacity:0;transition:opacity .3s ease}
+@media (prefers-reduced-motion:reduce){
+  .hero video,.center{transition:opacity .3s ease}
+  body.leaving .hero video{transform:none}
+  #go .milk{transform:none;opacity:0;transition:opacity .4s ease}
+  #go.on .milk{opacity:1}
+  #go .wave{animation:none}
+  #go.on .spk,#go.on .spk .sail,#go.on .spw i,#go.on .spt{animation:none;opacity:1;transform:none}
+  #go.on .shot{transition:opacity .4s ease;transition-delay:0s}
+}
 </style>
 </head>
 <body>
@@ -87,14 +138,14 @@ header a:hover{color:var(--cream)}
       <a href="#">Меню</a>
       <a href="#" class="hide-m">О нас</a>
       <a href="#" class="hide-m">RU</a>
-      <a href="#" class="order">Заказать</a>
+      <a href="#" class="order" data-app>Заказать</a>
     </nav>
   </header>
 
   <div class="center">
     <h1 class="sig" aria-label="Degirmen">Degirmen</h1>
     <p class="line">Лучший донер, турецкий чай и выпечка, свежеобжаренный ароматный кофе</p>
-    <a href="#" class="more">Посмотреть меню</a>
+    <a href="#" class="more" data-app>Посмотреть меню</a>
   </div>
 
   <div class="foot">
@@ -104,6 +155,29 @@ header a:hover{color:var(--cream)}
     </a>
   </div>
 </section>
-<p class="note">Черновик первого экрана. Живой сайт не изменён.</p>
+<p class="note">Черновик первого экрана. Нажмите «Заказать», чтобы увидеть переход в приложение. Живой сайт не изменён.</p>
+<div id="go" aria-hidden="true">
+  <div class="milk">
+    <svg class="wave" viewBox="0 0 1200 70" preserveAspectRatio="none" aria-hidden="true"><path d="M0 40 C100 10 200 10 300 40 S500 70 600 40 S800 10 900 40 S1100 70 1200 40 V70 H0Z"/></svg>
+    <div class="body">
+      <img class="shot" src="p/splash.webp" alt="">
+      <div class="fade"></div>
+      <div class="spb"><svg viewBox="0 0 64 64" class="spk" aria-hidden="true"><defs><mask id="gk" maskUnits="userSpaceOnUse"><rect width="64" height="64" fill="#fff"/><g class="sail"><path d="M34.1 15.9L39.1 20.9L52.8 7.7L47.3 2.2ZM39.1 25.1L34.1 30.1L47.3 43.8L52.8 38.3ZM29.9 30.1L24.9 25.1L11.2 38.3L16.7 43.8ZM24.9 20.9L29.9 15.9L16.7 2.2L11.2 7.7Z" stroke="#000" stroke-width="3.4" stroke-linejoin="round"/></g><circle cx="32" cy="23" r="6.6"/><path d="M29.2 61V55.8a2.8 2.8 0 0 1 5.6 0V61z"/></mask></defs><path fill="currentColor" mask="url(#gk)" d="M22.5 61C24.5 48 25.6 38 27 28.5Q32 21 37 28.5C38.4 38 39.5 48 41.5 61z"/><g class="sail"><path fill="currentColor" fill-rule="evenodd" stroke="currentColor" stroke-width="1" stroke-linejoin="round" d="M34.1 15.9L39.1 20.9L52.8 7.7L47.3 2.2ZM39.1 25.1L34.1 30.1L47.3 43.8L52.8 38.3ZM29.9 30.1L24.9 25.1L11.2 38.3L16.7 43.8ZM24.9 20.9L29.9 15.9L16.7 2.2L11.2 7.7ZM38.3 15.2L39.8 16.7L48.7 7.9L47.1 6.3ZM39.8 29.3L38.3 30.8L47.1 39.7L48.7 38.1ZM25.7 30.8L24.2 29.3L15.3 38.1L16.9 39.7ZM24.2 16.7L25.7 15.2L16.9 6.3L15.3 7.9Z"/></g><circle class="hub" cx="32" cy="23" r="4.1"/></svg><div class="spw"><i style="--i:0">D</i><i style="--i:1">E</i><i style="--i:2">G</i><i style="--i:3">I</i><i style="--i:4">R</i><i style="--i:5">M</i><i style="--i:6">E</i><i style="--i:7">N</i></div><div class="spt">NAVOI 310A</div></div>
+    </div>
+  </div>
+  <div class="hand"><p>Здесь открывается приложение заказов - с той же заставкой, без скачка.</p><button type="button" id="back">Вернуться на сайт</button></div>
+</div>
+<script>
+(function(){
+  var go=document.getElementById('go'),t;
+  function open(e){e.preventDefault();if(go.classList.contains('on'))return;
+    document.body.classList.add('leaving');go.classList.add('on');go.setAttribute('aria-hidden','false');
+    /* на настоящем сайте здесь: location.href='/app/?from=site' */
+    t=setTimeout(function(){go.classList.add('ready');document.getElementById('back').focus()},2700)}
+  document.querySelectorAll('[data-app]').forEach(function(a){a.addEventListener('click',open)});
+  document.getElementById('back').addEventListener('click',function(){clearTimeout(t);
+    go.classList.remove('ready','on');go.setAttribute('aria-hidden','true');document.body.classList.remove('leaving')});
+})();
+</script>
 </body>
 </html>
