@@ -84,6 +84,9 @@ h2{font-weight:500;font-size:clamp(30px,4.2vw,52px);line-height:1.08;letter-spac
 .hero .line{max-width:30ch;font-size:clamp(17px,1.6vw,21px);line-height:1.45;color:var(--c-dim);text-shadow:0 1px 14px rgba(0,0,0,.6);opacity:0;animation:fade 1s ease 2.6s forwards}
 .hero .more{pointer-events:auto;margin-top:26px;color:var(--brass);font-size:16px;border-bottom:1px solid rgba(201,164,106,.5);padding-bottom:2px;opacity:0;animation:fade 1s ease 3s forwards}
 @keyframes fade{to{opacity:1}}
+@media(max-width:700px){.hero::after{background:radial-gradient(85% 34% at 50% 52%,rgba(18,13,10,.62) 0%,rgba(18,13,10,.3) 60%,rgba(18,13,10,0) 100%),
+ radial-gradient(120% 80% at 50% 48%,rgba(18,13,10,0) 0%,rgba(18,13,10,.35) 60%,rgba(18,13,10,.85) 100%),
+ linear-gradient(to bottom,rgba(18,13,10,.55) 0%,rgba(18,13,10,0) 22%,rgba(18,13,10,0) 70%,rgba(18,13,10,.6) 100%)}.hero .line{color:var(--c)}}
 .pour,.dip{height:clamp(44px,6vw,84px);pointer-events:none;overflow:hidden}
 .pour{position:absolute;left:0;right:0;bottom:-1px;z-index:1}
 .pour svg,.dip svg{position:absolute;left:0;bottom:0;width:200%;height:100%;display:block;will-change:transform}
