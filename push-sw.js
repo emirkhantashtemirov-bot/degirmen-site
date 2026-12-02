@@ -4,7 +4,7 @@
 //  - фото меню /media/p/*, значки, шрифты и библиотека supabase-js с CDN: из кэша, с ограничением по количеству;
 //  - видео /media/v/*, запросы к базе (Supabase), функции, POST - никогда не кэшируются;
 //  - аварийный выключатель: если /sw-off.txt отдаёт 200, worker удаляет кэши и снимает себя.
-const VER = 'v3-6';  // 02.12.2026: приложение переехало в /app/, на главной сайт заведения
+const VER = 'v3-7';  // 02.12.2026: приложение в /app/, на главной сайт; уведомления открывают /app/
 const SHELL = 'dn-shell-' + VER, MEDIA = 'dn-media-' + VER, LIB = 'dn-lib-' + VER;
 const KEEP = [SHELL, MEDIA, LIB];
 const MEDIA_MAX = 260, LIB_MAX = 30;
@@ -87,12 +87,15 @@ self.addEventListener('push', e => {
   try { d = e.data ? e.data.json() : {}; } catch { d = { body: e.data && e.data.text() }; }
   e.waitUntil(self.registration.showNotification(d.title || 'Degirmen Navoi', {
     body: d.body || '', tag: d.tag, renotify: true, icon: '/media/icon/icon-192-v2.png', badge: '/media/icon/icon-192-v2.png',
-    vibrate: [200, 100, 200], data: { url: d.url || './' }
+    vibrate: [200, 100, 200], data: { url: d.url || '/app/' }
   }));
 });
 self.addEventListener('notificationclick', e => {
   e.notification.close();
-  const url = new URL((e.notification.data && e.notification.data.url) || './', self.registration.scope).href;
+  const t = new URL((e.notification.data && e.notification.data.url) || '/app/', self.registration.scope);
+  // главная теперь сайт заведения: ссылки уведомлений на «/» ведём в приложение
+  if (t.origin === self.location.origin && (t.pathname === '/' || t.pathname === '/index.html')) t.pathname = '/app/';
+  const url = t.href;
   e.waitUntil(self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(cs => {
     for (const c of cs) if ('focus' in c) { if (c.navigate) c.navigate(url).catch(() => {}); return c.focus(); }
     return self.clients.openWindow(url);

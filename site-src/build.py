@@ -8,7 +8,7 @@ OUT = sys.argv[1] if len(sys.argv) > 1 else os.path.join(os.path.dirname(os.path
 import os
 LIVE = os.environ.get('LIVE') == '1'
 # Старые адреса приложения (оплата, вход, ярлык на экране телефона, ?doc= и т.п.) с главной уходят в /app/ с теми же параметрами
-TOAPP = '<script>(function(){try{if(!/(^|\\.)degirmen-navoi\\.kz$/.test(location.hostname))return;var q=location.search,h=location.hash,f=matchMedia("(display-mode: standalone)").matches||navigator.standalone===true;q.replace(/^\\?/,"").split("&").forEach(function(p){var k=p.split("=")[0];if(k&&!/^(utm_|gclid$|fbclid$|yclid$|_ga$)/.test(k))f=true});if(/=/.test(h))f=true;if(f)location.replace("/app/"+q+h)}catch(e){}})()</script>\n'
+TOAPP = '<script>(function(){try{if(!/(^|\\.)degirmen-navoi\\.kz$/.test(location.hostname))return;var q=location.search,h=location.hash,f=navigator.standalone===true;q.replace(/^\\?/,"").split("&").forEach(function(p){var k=p.split("=")[0];if(/^(pay|o|doc|buy|mode|lang|etag|src|t|from)$/.test(k))f=true});if(/=/.test(h))f=true;if(f)location.replace("/app/"+q+h)}catch(e){}})()</script>\n'
 BASE = 'https://degirmen-navoi.kz/'
 WA = '77005550027'
 IG = 'https://www.instagram.com/degirmen_navoi/'
