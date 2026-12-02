@@ -482,7 +482,10 @@ def page(l):
     w('<meta property="og:title" content="%s">\n<meta property="og:description" content="%s">\n' % (e(t['title']), e(t['desc'])))
     w('<meta property="og:url" content="%s">\n<meta property="og:image" content="%smedia/v/site_grill.jpg">\n<meta property="og:locale" content="%s">\n' % (here, BASE, OG_LOCALE[l]))
     w('<meta name="geo.region" content="KZ-75">\n<meta name="geo.placename" content="Almaty">\n<meta name="geo.position" content="%s;%s">\n<meta name="ICBM" content="%s, %s">\n' % (LAT, LON, LAT, LON))
-    w('<link rel="icon" href="%smedia/logo-mill.svg" type="image/svg+xml">\n' % P)
+    w('<link rel="icon" href="%sfavicon.ico" sizes="48x48">\n' % P)
+    w('<link rel="icon" href="%smedia/icon/favicon-96.png" type="image/png" sizes="96x96">\n' % P)
+    w('<link rel="icon" href="%smedia/icon/icon-192-v2.png" type="image/png" sizes="192x192">\n' % P)
+    w('<link rel="apple-touch-icon" href="%smedia/icon/apple-touch-icon-v2.png">\n' % P)
     w('<link rel="preload" href="%ss/f/sig.ttf" as="font" type="font/ttf" crossorigin>\n' % P)
     for j in jsonld(l, t):
         w('<script type="application/ld+json">%s</script>\n' % json.dumps(j, ensure_ascii=False, separators=(',', ':')).replace('</', '<\\/'))
