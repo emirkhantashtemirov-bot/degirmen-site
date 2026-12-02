@@ -27,14 +27,14 @@ a:focus-visible,button:focus-visible{outline:2px solid var(--brass);outline-offs
     radial-gradient(120% 80% at 50% 48%,rgba(18,13,10,0) 0%,rgba(18,13,10,.35) 60%,rgba(18,13,10,.85) 100%),
     linear-gradient(to bottom,rgba(18,13,10,.55) 0%,rgba(18,13,10,0) 22%,rgba(18,13,10,0) 70%,rgba(18,13,10,.8) 100%)}
 
-header{position:absolute;top:0;left:0;right:0;display:flex;justify-content:space-between;align-items:center;
+header{position:absolute;top:0;left:0;right:0;z-index:3;display:flex;justify-content:space-between;align-items:center;
   padding:22px clamp(20px,4vw,48px);font-size:15px;color:var(--cream-dim)}
 header nav{display:flex;gap:28px;align-items:center}
 header a:hover{color:var(--cream)}
 .order{color:var(--cream);border:1px solid rgba(241,232,218,.45);padding:9px 18px;border-radius:40px}
 .order:hover{border-color:var(--cream)}
 
-.center{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;
+.center{position:absolute;inset:0;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;
   text-align:center;padding:0 24px}
 .sig{font-family:'Sig',cursive;font-weight:400;line-height:1;font-size:clamp(96px,17vw,250px);
   color:var(--cream);text-shadow:0 2px 30px rgba(0,0,0,.35);
@@ -43,12 +43,12 @@ header a:hover{color:var(--cream)}
 @keyframes write{to{clip-path:inset(0 -5% 0 0)}}
 .line{max-width:30ch;font-size:clamp(17px,1.6vw,21px);line-height:1.45;color:var(--cream-dim);text-shadow:0 1px 14px rgba(0,0,0,.6);
   opacity:0;animation:fade 1s ease 2.6s forwards}
-.more{margin-top:26px;color:var(--brass);font-size:16px;border-bottom:1px solid rgba(201,164,106,.5);padding-bottom:2px;
+.more{pointer-events:auto;margin-top:26px;color:var(--brass);font-size:16px;border-bottom:1px solid rgba(201,164,106,.5);padding-bottom:2px;
   opacity:0;animation:fade 1s ease 3s forwards}
 .more:hover{border-color:var(--brass)}
 @keyframes fade{to{opacity:1}}
 
-.foot{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;
+.foot{position:absolute;z-index:2;left:0;right:0;bottom:0;display:flex;justify-content:space-between;align-items:flex-end;
   padding:0 clamp(20px,4vw,48px) 24px;font-size:14px;color:var(--cream-dim)}
 .foot p{max-width:22ch}
 .wa{width:52px;height:52px;border-radius:50%;display:grid;place-items:center;
