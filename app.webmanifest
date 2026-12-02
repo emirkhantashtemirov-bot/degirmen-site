@@ -5,7 +5,7 @@
   "description": "Донер, кофе и выпечка на Навои 310А. Закажите в приложении и заберите без очереди.",
   "lang": "ru",
   "dir": "ltr",
-  "start_url": "/?src=pwa",
+  "start_url": "/app/?src=pwa",
   "scope": "/",
   "display": "standalone",
   "display_override": [

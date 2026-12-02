@@ -4,11 +4,11 @@
 //  - фото меню /media/p/*, значки, шрифты и библиотека supabase-js с CDN: из кэша, с ограничением по количеству;
 //  - видео /media/v/*, запросы к базе (Supabase), функции, POST - никогда не кэшируются;
 //  - аварийный выключатель: если /sw-off.txt отдаёт 200, worker удаляет кэши и снимает себя.
-const VER = 'v3-5';  // 18.11.2026: новое фото донера в лаваше
+const VER = 'v3-6';  // 02.12.2026: приложение переехало в /app/, на главной сайт заведения
 const SHELL = 'dn-shell-' + VER, MEDIA = 'dn-media-' + VER, LIB = 'dn-lib-' + VER;
 const KEEP = [SHELL, MEDIA, LIB];
 const MEDIA_MAX = 260, LIB_MAX = 30;
-const PRE = ['/', '/app.webmanifest', '/media/logo-mill.svg', '/media/icon/icon-192-v2.png', '/media/p/splash.s.webp'];
+const PRE = ['/app/', '/app.webmanifest', '/media/logo-mill.svg', '/media/icon/icon-192-v2.png', '/media/p/splash.s.webp'];
 
 self.addEventListener('install', e => {
   self.skipWaiting();
@@ -46,15 +46,15 @@ async function cacheFirst(req, name, max) {
   if (r && r.ok) { c.put(req, r.clone()).then(() => trim(name, max)).catch(() => {}); }
   return r;
 }
-async function page(req) {
+async function page(req, key) {
   try {
     const r = await fetch(req.url, { cache: 'no-cache', credentials: 'same-origin', redirect: 'follow' });
-    if (r && r.ok && r.type === 'basic') { const cp = r.clone(); caches.open(SHELL).then(c => c.put('/', cp)).catch(() => {}); }
+    if (r && r.ok && r.type === 'basic') { const cp = r.clone(); caches.open(SHELL).then(c => c.put(key, cp)).catch(() => {}); }
     killCheck();
     return r;
   } catch (err) {
     const c = await caches.open(SHELL);
-    const hit = (await c.match(req, { ignoreSearch: true })) || (await c.match('/'));
+    const hit = (await c.match(key)) || (await c.match('/app/'));
     if (hit) return hit;
     throw err;
   }
@@ -68,9 +68,10 @@ self.addEventListener('fetch', e => {
   if (/supabase\.co$/.test(u.hostname) || u.pathname.startsWith('/functions/') || u.pathname.startsWith('/rest/')) return;
   if (req.headers.has('range') || u.pathname.startsWith('/media/v/')) return;
   const same = u.origin === self.location.origin;
-  // страница приложения (не трогаем отдельные разделы сайта: /brewsell, /avto, /jel, /guard, /glm)
+  // приложение (/app/) и главная сайта: сначала сеть, без сети - из кэша (не трогаем /brewsell, /avto, /jel, /guard, /glm, языки сайта)
   if (req.mode === 'navigate') {
-    if (same && (u.pathname === '/' || u.pathname === '/index.html')) e.respondWith(page(req));
+    if (same && (u.pathname === '/app/' || u.pathname === '/app/index.html' || u.pathname === '/app')) e.respondWith(page(req, '/app/'));
+    else if (same && (u.pathname === '/' || u.pathname === '/index.html')) e.respondWith(page(req, '/'));
     return;
   }
   if (same && (u.pathname.startsWith('/media/p/') || u.pathname.startsWith('/media/icon/') || u.pathname === '/media/logo-mill.svg')) {

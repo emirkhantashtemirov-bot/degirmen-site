@@ -3,8 +3,9 @@
 Репозиторий ПУБЛИЧНЫЙ: никаких паролей, ключей и личных данных в коде и в этом файле.
 
 ## Что здесь
-- `index.html` - приложение заказов (PWA). Весь код приложения в `<script id="appjs" type="text/x-app">`. Проверка синтаксиса:
-  `node -e "const s=require('fs').readFileSync('index.html','utf8');const m=s.match(/<script id=\"appjs\" type=\"text\/x-app\">([\s\S]*?)<\/script>/);new Function(m[1])"`
+- С 02.12.2026 на главной сайт заведения: `index.html`, `kk/`, `en/`, `zh/` (собирается генератором, шрифты `s/f/`, видео `media/v/site_*`). Ссылки «Заказать» ведут в `/app/`. Скрипт в начале `index.html` отправляет в `/app/` старые адреса приложения (любые параметры кроме utm, хэш с `=`, запуск с ярлыка). Приложение в корень не возвращать.
+- `app/index.html` - приложение заказов (PWA, раньше лежало в корне). Все пути в нём абсолютные (`/media/...`), worker `/push-sw.js` со scope `/`. Весь код приложения в `<script id="appjs" type="text/x-app">`. Проверка синтаксиса:
+  `node -e "const s=require('fs').readFileSync('app/index.html','utf8');const m=s.match(/<script id=\"appjs\" type=\"text\/x-app\">([\s\S]*?)<\/script>/);new Function(m[1])"`
 - Новые блоки вставлять перед строкой `boot().then(()=>sb.auth.onAuthStateChange(`. Расширять функции обёрткой `{const _x=fn;fn=function(){...}}`.
 - Помощники: `S` (состояние), `LS`, `sb` (Supabase), `t()` и `T.ru/kk/en` (тексты на 3 языках), `toast`, `render`, `itemOf`, `op_` (карточка товара), `isAdm`, `staff`.
 - Меню одной лентой: секции `.csec#cat-<код>`, вкладки `.cats` переключаются по прокрутке, `setCat(k)` листает к разделу.
@@ -18,7 +19,7 @@
 - Видео приготовления `media/v/prep_<ключ>.mp4` (набор `PREP`): при открытии карточки играет один раз, потом плавно уступает видео по кругу (оно грузится за ~2 с до конца); кнопка «Как готовим» - повтор (`hvReplay`).
 - Сезонная заставка: таблица `app_settings` (читают все), запись только через `set_app_setting(p_k,p_v)` (is_admin, ключ 'season'). Касса → «Сезон». Приложение кладёт значение в localStorage `dn_season`, заставка берёт `spl_<k>`/`splv_<k>`.
 - `tv.html` - экран в зале (16:9): видео `tvv_<id>` по кругу, название/цена из menu_items (раз в 5 мин), `?ids=lav,cp`. Ссылка: Касса → «Экран в зале». Картинки состояний `media/p/st_*.webp` - `stImg()`.
-- Новый вид проверять на `/v2.html` (копия index.html из ветки `visual`), потом переносить в `main`.
+- Новый вид проверять на `/v2.html` (копия app/index.html из ветки `visual`), потом переносить в `main`.
 
 ## Superhero (`fit/`) - фитнес-РПГ, адрес degirmen-navoi.kz/fit
 - Отдельное PWA (свой `app.webmanifest`, `sw.js` со scope /fit/). `index.html` - оболочка и стили, `app.js` - вся логика (модуль ES, действия через `data-a` и объект `A`, ввод через `data-in`), `body3d.js` - 3D-тело на three.js r160 (своя модель кодом: торс по сечениям `TP`, кости `B`, мышцы - пластины `patch()` на поверхности; 23 мышцы `MUSCLES`, API `createBody(el,{onPick})` → paint/select/flash/view/shot/dispose).

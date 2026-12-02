@@ -4,5 +4,6 @@ Allow: /
 Disallow: /avto/
 Disallow: /glm/
 Disallow: /guard/
+Disallow: /site-src/
 
 Sitemap: https://degirmen-navoi.kz/sitemap.xml
