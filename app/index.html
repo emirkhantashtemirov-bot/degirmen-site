@@ -1363,6 +1363,8 @@ html.motion :is(.prb,.morb,.abc,.thm button,.sseg button,.spd button,.nuch butto
 .bwp .fr::after{animation:none!important;background:linear-gradient(115deg,transparent 35%,rgba(255,255,255,.18) 48%,transparent 60%)}
 .bwp-b,.bwp-r,.bwo{will-change:transform}
 .offs,.offs *,.offs::after,.offs *::after{animation-play-state:paused!important}
+/* Android (02.12.2026): лента дёргалась после 3-4 быстрых пролистываний до конца. Причина - живой фон: три огромных плывущих пятна (больше экрана), падающие зёрна и шум - каждый отдельный слой в памяти видеокарты, плюс слои пачки Brewsell; вместе с картинками ленты память кончалась, и телефон начинал перерисовывать на ходу. На iPhone это сняли 18.11, теперь так же на всех телефонах: фон неподвижный, слои вне экрана отпускаем */
+@media (hover:none) and (pointer:coarse){#amb .gl,#amb .bn{animation:none!important;will-change:auto!important}#amb .bn,#amb::after{display:none!important}.offs .bwp-b,.offs .bwp-r,.offs .bwo{will-change:auto}}
 .ph.far::after{animation:none!important}
 /* свои фото блюд (media/p): фото заполняет площадку карточки целиком */
 .ph.mp img{object-fit:cover}
