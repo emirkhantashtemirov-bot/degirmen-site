@@ -54,6 +54,9 @@ h2{font-weight:500;font-size:clamp(30px,4.2vw,52px);line-height:1.08;letter-spac
 .hd .home{color:var(--c-dim)}
 .hd nav{display:flex;align-items:center;gap:26px}
 .hd nav a.l{opacity:.78}.hd nav a.l:hover{opacity:1}
+.hd .snd{background:none;border:0;color:inherit;font:inherit;cursor:pointer;display:grid;place-items:center;width:34px;height:34px;margin:0 -8px;border-radius:50%;opacity:.78;transition:opacity .25s ease,background .25s ease}
+.hd .snd:hover{opacity:1;background:rgba(127,110,95,.14)}
+.hd .snd .x{display:none}.hd .snd[aria-pressed=false] .w{display:none}.hd .snd[aria-pressed=false] .x{display:inline}
 .hd .lang{position:relative}
 .hd .lang summary{list-style:none;cursor:pointer;opacity:.78}
 .hd .lang summary::-webkit-details-marker{display:none}
@@ -310,7 +313,7 @@ body.leaving .hero video{transition:transform 1.2s cubic-bezier(.65,0,.25,1),fil
 </style>
 </head>
 <body>
-<header class="hd"><div class="in"><a class="home hide-m" href="#contacts">Навои, 310А</a><nav aria-label="Меню"><a class="l" href="#menu">Меню</a><a class="l hide-m" href="#about">О нас</a><a class="l hide-m" href="#reviews">Отзывы</a><details class="lang"><summary>Рус</summary><ul><li><a href="./" hreflang="ru" aria-current="page">Рус</a></li><li><a href="kk/" hreflang="kk">Қаз</a></li><li><a href="en/" hreflang="en">Eng</a></li><li><a href="zh/" hreflang="zh-Hans">中文</a></li></ul></details><a class="order" href="/app/" data-app>Заказать</a></nav></div></header>
+<header class="hd"><div class="in"><a class="home hide-m" href="#contacts">Навои, 310А</a><nav aria-label="Меню"><a class="l" href="#menu">Меню</a><a class="l hide-m" href="#about">О нас</a><a class="l hide-m" href="#reviews">Отзывы</a><button class="snd" type="button" aria-pressed="true" aria-label="Звук нажатий" title="Звук нажатий"><svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9.5h3.2L12 5.5v13l-4.8-4H4z"/><path class="w" d="M15.5 9.2a4 4 0 0 1 0 5.6M18.2 6.7a7.6 7.6 0 0 1 0 10.6"/><path class="x" d="M16 9.5l5 5M21 9.5l-5 5"/></svg></button><details class="lang"><summary>Рус</summary><ul><li><a href="./" hreflang="ru" aria-current="page">Рус</a></li><li><a href="kk/" hreflang="kk">Қаз</a></li><li><a href="en/" hreflang="en">Eng</a></li><li><a href="zh/" hreflang="zh-Hans">中文</a></li></ul></details><a class="order" href="/app/" data-app>Заказать</a></nav></div></header>
 <section class="hero" data-hd="dark">
 <img class="poster" src="media/v/site_grill.webp" alt="" fetchpriority="high">
 <video autoplay muted loop playsinline preload="auto" poster="media/v/site_grill.webp" aria-hidden="true"><source src="media/v/site_grill.mp4" type="video/mp4"></video>
@@ -385,6 +388,24 @@ function open(e){var a=e.currentTarget;e.preventDefault();if(go.classList.contai
 [].forEach.call(d.querySelectorAll('[data-app]'),function(a){a.addEventListener('click',open)});
 d.getElementById('back').addEventListener('click',function(){clearTimeout(tm);go.classList.remove('ready','on');go.setAttribute('aria-hidden','true');d.body.classList.remove('leaving')});
 addEventListener('pageshow',function(ev){if(ev.persisted){go.classList.remove('ready','on');d.body.classList.remove('leaving')}});
+})();
+
+/* звуки нажатий: только шорох и щелчок из шума, без нот и мелодий; включаются после первого касания */
+(function(){
+var d=document,K='dg-snd',on=true,ac=null,nb=null;try{on=localStorage.getItem(K)!=='0'}catch(e){}
+var bt=d.querySelector('.hd .snd');function paint(){if(bt)bt.setAttribute('aria-pressed',on?'true':'false')}paint();
+function ctx(){if(!ac){var A=window.AudioContext||window.webkitAudioContext;if(!A)return null;try{ac=new A()}catch(e){return null}
+ var n=ac.sampleRate,b=ac.createBuffer(1,n,n),c=b.getChannelData(0);for(var i=0;i<n;i++)c[i]=Math.random()*2-1;nb=b}
+ if(ac.state=='suspended')ac.resume();return ac}
+function play(dur,f1,f2,q,vol,peak,type){var a=ctx();if(!a)return;var t=a.currentTime+.005,s=a.createBufferSource(),f=a.createBiquadFilter(),g=a.createGain();
+ s.buffer=nb;f.type=type||'bandpass';f.Q.value=q;f.frequency.setValueAtTime(f1,t);if(f2)f.frequency.exponentialRampToValueAtTime(f2,t+dur);
+ g.gain.setValueAtTime(.0001,t);g.gain.exponentialRampToValueAtTime(vol,t+dur*peak);g.gain.exponentialRampToValueAtTime(.0001,t+dur);
+ s.connect(f);f.connect(g);g.connect(a.destination);s.start(t,Math.random()*.6);s.stop(t+dur+.03)}
+var S={tap:function(){play(.04,3400,1900,1.1,.11,.08)},tab:function(){play(.06,1500,950,1.4,.1,.1)},
+ swoosh:function(){play(1.15,260,1700,.8,.07,.45,'lowpass')}};
+if(bt)bt.addEventListener('click',function(ev){ev.stopPropagation();on=!on;try{localStorage.setItem(K,on?'1':'0')}catch(e){}paint();if(on)S.tap()});
+d.addEventListener('click',function(ev){if(!on)return;var el=ev.target.closest&&ev.target.closest('a,button,summary');if(!el||el==bt)return;
+ if(el.hasAttribute('data-app'))S.swoosh();else if(el.closest('.tabs'))S.tab();else S.tap()},true);
 })();
 </script>
 </body>
