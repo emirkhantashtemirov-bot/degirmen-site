@@ -70,6 +70,7 @@ h2{font-weight:500;font-size:clamp(30px,4.2vw,52px);line-height:1.08;letter-spac
 .hd .order:hover{background:var(--c);color:var(--night)}
 .hd.light .order:hover{background:var(--ink);color:var(--paper)}
 .hd.solid{background:rgba(18,13,10,.82);backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+@media(max-width:700px){.hd.solid{background:rgba(18,13,10,.95);backdrop-filter:none;-webkit-backdrop-filter:none}}
 .hd.light{background:var(--cream);color:var(--ink);box-shadow:0 1px 0 var(--line)}
 .hd.light .home{color:var(--mu)}
 
@@ -96,6 +97,7 @@ h2{font-weight:500;font-size:clamp(30px,4.2vw,52px);line-height:1.08;letter-spac
 .pour path{fill:var(--cream)}
 .w1{opacity:.45;animation:drift 26s linear infinite reverse}
 .w2{animation:drift 19s linear infinite}
+.off .w1,.off .w2{animation-play-state:paused}
 @keyframes drift{from{transform:translate3d(0,0,0)}to{transform:translate3d(-50%,0,0)}}
 
 /* светлая часть */
@@ -210,7 +212,8 @@ body.leaving .hero video{transition:transform 1.2s cubic-bezier(.65,0,.25,1),fil
 #go.on{visibility:visible;transition:none}
 #go .mk{position:absolute;left:0;right:0;bottom:0;top:-70px;transform:translateY(105%);transition:transform 1.2s cubic-bezier(.65,0,.25,1)}
 #go.on .mk{transform:translateY(0)}
-#go .wave{position:absolute;top:0;left:0;width:200%;height:70px;animation:wave 2.6s linear infinite}
+#go .wave{position:absolute;top:0;left:0;width:200%;height:70px}
+#go.on .wave{animation:wave 2.6s linear infinite}
 #go .wave path{fill:#f8efe2}
 #go .body{position:absolute;top:68px;left:0;right:0;bottom:0;background:linear-gradient(#f8efe2,rgba(248,239,226,0) 160px),radial-gradient(120% 70% at 50% 28%,#f8efe2 0,#ecdcc4 62%,#e2cdb0 100%)}
 @keyframes wave{to{transform:translateX(-50%)}}
@@ -306,7 +309,7 @@ body.leaving .hero video{transition:transform 1.2s cubic-bezier(.65,0,.25,1),fil
  body.leaving .hero video{transform:none}
  #go .mk{transform:none;opacity:0;transition:opacity .4s ease}
  #go.on .mk{opacity:1}
- #go .wave{animation:none}
+ #go .wave,#go.on .wave{animation:none}
  #go.on .spk,#go.on .spk .sail,#go.on .spw i,#go.on .spt{animation:none;opacity:1;transform:none}
  #go.on .shot{transition:opacity .4s ease;transition-delay:0s}
 }
@@ -344,7 +347,7 @@ function tone(){var y=hd.offsetHeight/2,t='top';
  if(scrollY>40){t='dark';for(var i=0;i<zones.length;i++){var r=zones[i].getBoundingClientRect();if(r.top<=y&&r.bottom>y){t=zones[i].getAttribute('data-hd');break}}}
  hd.classList.toggle('solid',t=='dark');hd.classList.toggle('light',t=='light');
  fab.classList.toggle('show',scrollY>innerHeight*.6)}
-addEventListener('scroll',tone,{passive:true});addEventListener('resize',tone);tone();
+var tt=0;addEventListener('scroll',function(){if(!tt)tt=requestAnimationFrame(function(){tt=0;tone()})},{passive:true});addEventListener('resize',tone);tone();
 /* вкладки меню */
 var tabs=[].slice.call(d.querySelectorAll('.tabs a')),cats=tabs.map(function(a){return d.getElementById(a.getAttribute('href').slice(1))});
 var bar=d.querySelector('.tabs .bar'),cur=-1;
@@ -387,6 +390,13 @@ function open(e){var a=e.currentTarget;if(e.metaKey||e.ctrlKey||e.shiftKey||e.bu
 [].forEach.call(d.querySelectorAll('[data-app]'),function(a){a.addEventListener('click',open)});
 d.getElementById('back').addEventListener('click',function(){clearTimeout(tm);go.classList.remove('ready','on');go.setAttribute('aria-hidden','true');d.body.classList.remove('leaving')});
 addEventListener('pageshow',function(ev){if(ev.persisted){go.classList.remove('ready','on');d.body.classList.remove('leaving')}});
+/* видео и бегущие волны работают только на экране: телефон не греется и не тормозит */
+var vids=[].slice.call(d.querySelectorAll('video')),wv=[].slice.call(d.querySelectorAll('.pour,.dip'));
+function run(v){if(v._in===false||d.hidden)return;var p=v.play();if(p&&p.catch)p.catch(function(){})}
+if('IntersectionObserver' in window){var vo=new IntersectionObserver(function(es){es.forEach(function(en){var el=en.target;el._in=en.isIntersecting;
+ if(el.tagName=='VIDEO'){if(el._in)run(el);else el.pause()}else el.classList.toggle('off',!el._in)})},{rootMargin:'100px 0px'});
+ vids.concat(wv).forEach(function(el){vo.observe(el)})}
+d.addEventListener('visibilitychange',function(){vids.forEach(function(v){if(d.hidden)v.pause();else run(v)})});
 })();
 
 /* звуки нажатий: только шорох и щелчок из шума, без нот и мелодий; включаются после первого касания */
