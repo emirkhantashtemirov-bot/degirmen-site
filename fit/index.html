@@ -349,6 +349,7 @@ input.in,select.in,textarea.in{background:#0f0d0c;border:1px solid var(--ln);bor
 .side .ib{width:36px;height:36px;background:#0a0908cc;backdrop-filter:blur(6px)}
 .leg{left:12px;right:auto;bottom:50px;display:grid;grid-template-columns:auto auto;gap:3px 12px;font-size:10px;justify-content:start}
 .leg>*{white-space:nowrap}
+.leg:not(:has(>:nth-child(4))){grid-template-columns:auto}
 /* уровень по нажатию на мышцу */
 .tapb{position:absolute;z-index:6;display:flex;align-items:center;gap:10px;width:200px;padding:8px 10px 8px 8px;border-radius:14px;background:#0a0908e6;border:1px solid #3a332c;box-shadow:0 14px 40px #000c;backdrop-filter:blur(10px);cursor:pointer;animation:tbIn .3s cubic-bezier(.2,.9,.3,1.2) both}
 .tapb.out{animation:tbOut .25s ease forwards}
@@ -364,6 +365,6 @@ input.in,select.in,textarea.in{background:#0f0d0c;border:1px solid var(--ln);bor
 <body>
 <div id="app"><div class="loader"><div class="spin"></div></div></div>
 <nav class="nav hide" id="nav"></nav>
-<script type="module" src="app.js?v=10"></script>
+<script type="module" src="app.js?v=11"></script>
 </body>
 </html>

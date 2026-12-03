@@ -392,7 +392,7 @@ export function createBody(el, opt = {}) {
       else mats[m].emissiveIntensity = 1; // без «дыхания»: на телефоне оно выглядело как мерцание
       let k = Math.max(S.glow[m] || 0, S.sat && S.sat[m] ? 0.22 : 0);
       if (p && p.g) k = Math.max(k, p.g * (p.beat ? Math.pow((Math.sin(t * p.f * Math.PI * 2 + m.length * 0.7) + 1) / 2, 6) : (Math.sin(t * p.f * Math.PI * 2 + m.length * 0.7) + 1) / 2));
-      if (S.sel === m) k = Math.max(k, 0.55 + 0.35 * Math.sin(t * 5));
+      if (S.sel === m || (S.sel === 'chest' && m === 'chest_up')) k = Math.max(k, 0.55 + 0.35 * Math.sin(t * 5));
       const f = S.flash[m]; if (f) { const a = (performance.now() - f) / 1400; if (a > 1) delete S.flash[m]; else k = Math.max(k, 1.6 * (1 - a)); }
       if (k > 0 && S.glow[m] >= 0.7) k *= 0.85 + 0.15 * Math.sin(t * 2.4 + m.length);
       const g = glows[m].uniforms; g.k.value = k; g.t.value = t; g.wave.value = S.wave[m] || 0; g.scan.value = scan;
@@ -417,7 +417,7 @@ export function createBody(el, opt = {}) {
     paint(map) {
       const first = !Object.keys(S.tc).length;
       for (const m in mats) {
-        const o = map[m] || {}, c = new THREE.Color(o.color || '#5d6478');
+        const o = map[m] || (m === 'chest_up' && map.chest) || {}, c = new THREE.Color(o.color || '#5d6478');
         S.tc[m] = c; if (FLAT) { S.te[m] = c.clone().multiplyScalar(o.emit || 0); } else { const hs={}; c.getHSL(hs); S.te[m] = c.clone().multiplyScalar(hs.s > 0.5 ? Math.max(o.emit ?? 0.12, 0.32) : 0.02); S.sat = S.sat || {}; S.sat[m] = hs.s > 0.5; if (hs.s <= 0.5) c.multiplyScalar(0.35); }
         if (first) { mats[m].color.copy(c); mats[m].emissive.copy(S.te[m]); }
         S.glow[m] = o.glow || 0; S.pulse[m] = o.pulse || null; S.wave[m] = o.wave || 0;
@@ -425,7 +425,7 @@ export function createBody(el, opt = {}) {
       }
     },
     select(m) { S.sel = m; },
-    flash(m) { S.flash[m] = performance.now(); },
+    flash(m) { S.flash[m] = performance.now(); if (m === 'chest') S.flash.chest_up = S.flash[m]; },
     view(side) {
       ctl.autoRotate = false; clearTimeout(S.idle);
       const d = cam.position.distanceTo(ctl.target), a = side === 'back' ? Math.PI : 0;

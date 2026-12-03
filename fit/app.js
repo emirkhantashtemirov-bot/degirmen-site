@@ -1,9 +1,16 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES } from './body3d.js?v=8';
+import { createBody, MUSCLES as M3D } from './body3d.js?v=9';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
+// грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
+const MUSCLES = M3D.filter(m => m != 'chest_up');
+const CH = m => m == 'chest_up' ? 'chest' : m;
+// в упражнениях вес груди = больший из двух старых (жим лёжа: грудь 1, а не 1 + 0,5)
+function foldEx(e) { const m = e.m || {}; if ('chest_up' in m) { m.chest = Math.max(m.chest || 0, m.chest_up); delete m.chest_up; } return e; }
+// опыт с сервера: сервер пока считает две части отдельно; сумма / 1,5 примерно равна опыту одной мышцы
+function foldStats() { const a = S.stats.chest, b = S.stats.chest_up; if (!b) return; const xp = Math.max(a?.xp || 0, b.xp || 0, ((a?.xp || 0) + (b.xp || 0)) / 1.5); S.stats.chest = { ...(a || b), muscle: 'chest', xp, level: lvlOf(xp) }; delete S.stats.chest_up; }
 
 const SB_URL = 'https://nctmbakzbzzkygndaklr.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jdG1iYWt6Ynp6a3lnbmRha2xyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTAxNDQsImV4cCI6MjEwNjY4NjE0NH0.Bg8pBWWaVWsMhdiPBqIwoU2Rx_DkaWpYllj6SpHGnig';
@@ -97,7 +104,7 @@ const DB = {
     const err = [p, ms, rc, ws, ss, pr, fd, bd].find(x => x.error);
     if (err) throw err.error;
     S.prof = p.data || null;
-    S.stats = Object.fromEntries((ms.data || []).map(x => [x.muscle, x]));
+    S.stats = Object.fromEntries((ms.data || []).map(x => [x.muscle, x])); foldStats();
     S.recs = Object.fromEntries((rc.data || []).map(x => [x.ex, x]));
     S.works = ws.data || []; S.sets = ss.data || []; S.progs = pr.data || []; S.food = fd.data || []; S.body = bd.data || [];
     LS.set('cache', { prof: S.prof, stats: S.stats, recs: S.recs, works: S.works, sets: S.sets, progs: S.progs, food: S.food, body: S.body, at: Date.now() });
@@ -199,7 +206,7 @@ function lagging() {
     if (sc > 0) out.push({ m, sc, why });
   }
   // баланс жимов и тяг
-  const push = wk.chest + wk.chest_up + wk.delt_f, pull = wk.lats + wk.midback + wk.delt_r;
+  const push = wk.chest + wk.delt_f, pull = wk.lats + wk.midback + wk.delt_r;
   return { list: out.sort((a, b) => b.sc - a.sc), push, pull };
 }
 // история упражнения: последние тренировки
@@ -451,7 +458,7 @@ function heroHtml() {
 }
 const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const d = n % 10; return n > 10 && n < 20 ? c : d == 1 ? a : d >= 2 && d <= 4 ? b : c; };
 function readyGroups(ready) {
-  const G = [[t('Грудь'), ['chest', 'chest_up']], [t('Спина'), ['lats', 'midback', 'traps']], [t('Ноги'), ['quads', 'hams', 'glutes']], [t('Плечи'), ['delt_m', 'delt_r', 'delt_f']], [t('Руки'), ['biceps', 'triceps']]];
+  const G = [[t('Грудь'), ['chest']], [t('Спина'), ['lats', 'midback', 'traps']], [t('Ноги'), ['quads', 'hams', 'glutes']], [t('Плечи'), ['delt_m', 'delt_r', 'delt_f']], [t('Руки'), ['biceps', 'triceps']]];
   const ok = G.filter(([, ms]) => ms.filter(m => ready.includes(m)).length >= Math.ceil(ms.length / 2)).map(x => x[0]);
   return ok.slice(0, 2).map((x, i) => i && LANG != 'en' ? x.toLowerCase() : x).join(t(' и '));
 }
@@ -467,6 +474,7 @@ function paintMap() {
     map[m] = r < 0.4 ? { color: c, emit: 0.22, glowColor: '#e0533c', pulse: { f: 0.4, a: 0.7, g: 0.4 } } : { color: c, emit: 0.06 };
   }
   else { const wk = weekly(); for (const m of MUSCLES) { map[m] = { color: VOLC(wk[m]), emit: 0.05 }; if (R[m] < 40) map[m].pulse = tiredPulse, map[m].glowColor = '#e0533c'; } }
+  map.chest_up = map.chest;
   return map;
 }
 function mix(a, b, k) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const c = i => Math.round(((pa >> i) & 255) * (1 - k) + ((pb >> i) & 255) * k); return '#' + ((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0'); }
@@ -482,7 +490,7 @@ function coFrame(list) {
   const box = $('#coL'), svg = $('#coSvg'), st = $('#stage'); if (!box || !st) return;
   const W = st.clientWidth, H = st.clientHeight, now = Date.now();
   const BK = new Set(['glutes', 'hams', 'lowback', 'lats', 'midback', 'traps', 'delt_r', 'triceps']), FR = new Set(['chest', 'chest_up', 'abs', 'quads', 'biceps', 'delt_f', 'obliques']);
-  const vis = list.filter(p => p.f > 0.3 && !['neck', 'serratus', 'tibialis', 'glute_med', 'adductors'].includes(p.m) && !(S.side == 'back' ? FR : BK).has(p.m));
+  const vis = list.filter(p => p.f > 0.3 && !['neck', 'serratus', 'tibialis', 'glute_med', 'adductors', 'chest_up'].includes(p.m) && !(S.side == 'back' ? FR : BK).has(p.m));
   if (now - CO.at > 900 || CO.mode != S.mode || CO.pick.some(m => !vis.find(p => p.m == m))) {
     const { R } = recovery(), lv = levels(), wk = weekly();
     const score = S.mode == 'rec' ? m => -R[m] : S.mode == 'vol' ? m => wk[m] : m => lv[m];
@@ -547,7 +555,7 @@ function mountBody() {
     CO.at = 0; CT.shown = false; CT.still = 0; CT.near = S.side || 'front';
     S.body3d = createBody(el, {
       style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c, autoRotate: false, noIntro: !!S.seenIntro, dist: 4.7, ty: 0.93,
-      onPick: (m, pt) => tapBadge(m, pt),
+      onPick: (m, pt) => tapBadge(m && CH(m), pt),
       onFrame: (l, info) => coTick(l, info)
     });
     S.seenIntro = true;
@@ -636,12 +644,12 @@ function startW(name, items, extra = {}) {
 const saveW = () => LS.set('w', S.w);
 function dayPlan() {
   const { R } = recovery(), lag = lagging().list.map(x => x.m), lv = levels();
-  const groups = [['chest', 'chest_up'], ['lats', 'midback'], ['quads', 'glutes'], ['hams'], ['delt_m', 'delt_f'], ['delt_r'], ['biceps'], ['triceps'], ['calves'], ['abs']];
+  const groups = [['chest'], ['lats', 'midback'], ['quads', 'glutes'], ['hams'], ['delt_m', 'delt_f'], ['delt_r'], ['biceps'], ['triceps'], ['calves'], ['abs']];
   const BIG = { chest: 4, lats: 4, quads: 4, hams: 2.5, delt_m: 1.5 };
   const score = g => { const r = Math.min(...g.map(m => R[m])); if (r < 75) return -1; return (BIG[g[0]] || 0) + (g.some(m => lag.includes(m)) ? 3 : 0) + (100 - Math.min(...g.map(m => lv[m]))) / 40 + r / 50; };
   const pick = groups.map(g => [g, score(g)]).filter(x => x[1] >= 0).sort((a, b) => b[1] - a[1]).slice(0, 4).map(x => x[0]);
   const fav = ex => (S.recs[ex] ? 3 : 0) + S.sets.filter(s => s.ex == ex).length / 10;
-  const DEF = { chest: 'bench', chest_up: 'incline_bench', lats: 'lat_pulldown', midback: 'seated_row', quads: 'squat', glutes: 'hip_thrust', hams: 'rdl', delt_m: 'lateral_raise', delt_f: 'ohp', delt_r: 'face_pull', biceps: 'barbell_curl', triceps: 'pushdown_rope', calves: 'calf_standing', abs: 'hanging_leg_raise' };
+  const DEF = { chest: 'bench', lats: 'lat_pulldown', midback: 'seated_row', quads: 'squat', glutes: 'hip_thrust', hams: 'rdl', delt_m: 'lateral_raise', delt_f: 'ohp', delt_r: 'face_pull', biceps: 'barbell_curl', triceps: 'pushdown_rope', calves: 'calf_standing', abs: 'hanging_leg_raise' };
   const items = [];
   for (const g of pick) {
     const m = g[0];
@@ -1453,7 +1461,7 @@ function demoCalc() {
     w.xp = Math.round(wxp);
   }
   // в демо даём герою стартовые уровни, чтобы цвета было видно
-  const base = { chest: 3200, chest_up: 2100, delt_f: 2400, delt_m: 1300, triceps: 1900, biceps: 1700, lats: 2600, midback: 1900, quads: 3600, glutes: 3400, hams: 1500, abs: 900, calves: 600, traps: 1500, lowback: 1600, forearm: 700, delt_r: 500 };
+  const base = { chest: 3600, delt_f: 2400, delt_m: 1300, triceps: 1900, biceps: 1700, lats: 2600, midback: 1900, quads: 3600, glutes: 3400, hams: 1500, abs: 900, calves: 600, traps: 1500, lowback: 1600, forearm: 700, delt_r: 500 };
   let tot = bonus;
   for (const m of MUSCLES) { const x = (acc[m] || 0) + (base[m] || 150); tot += x; S.stats[m] = { muscle: m, xp: r1(x), level: lvlOf(x) }; }
   S.prof.xp = tot;
@@ -1633,7 +1641,7 @@ Object.assign(A, {
 async function boot() {
   try {
     const [ex, fd] = await Promise.all([fetch('data/exercises.json').then(r => r.json()), fetch('data/foods.json').then(r => r.json())]);
-    EXL = ex; EX = Object.fromEntries(ex.map(e => [e.id, e])); FOODS = fd;
+    EXL = ex.map(foldEx); EX = Object.fromEntries(EXL.map(e => [e.id, e])); FOODS = fd;
   } catch (e) { $('#app').innerHTML = '<div class="empty">Нет интернета для первого запуска. Подключись и обнови страницу.</div>'; return; }
   if (DEMO) { await DB.load(); S.anim = 'enter-r'; render(); return; }
   const c = LS.get('cache', null);
