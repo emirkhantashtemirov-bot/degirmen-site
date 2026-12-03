@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES } from './body3d.js?v=7';
+import { createBody, MUSCLES } from './body3d.js?v=8';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 
@@ -457,14 +457,14 @@ function readyGroups(ready) {
 }
 function paintMap() {
   const map = {}, lv = levels(), { R } = recovery();
-  const tiredPulse = { f: 1.1, a: 1.6, g: 0.7, beat: true };
+  const tiredPulse = { f: 0.35, a: 0.5, g: 0.3 }; // мягкое медленное «дыхание» вместо резкой вспышки
   if (S.mode == 'lvl') for (const m of MUSCLES) {
     map[m] = { color: ATL(lv[m]), emit: 0.04, glowColor: '#e0533c', glow: 0 };
     if (R[m] < 40) map[m].pulse = tiredPulse; // уставшие видны и в рейтинге
   }
   else if (S.mode == 'rec') for (const m of MUSCLES) {
     const r = R[m] / 100, c = r < 0.5 ? mix('#e0533c', '#d9a441', r * 2) : mix('#d9a441', '#8fae7e', (r - 0.5) * 2);
-    map[m] = r < 0.4 ? { color: c, emit: 0.22, glowColor: '#e0533c', pulse: { f: 1.15, a: 2.2, g: 0.9, beat: true } } : { color: c, emit: 0.06 };
+    map[m] = r < 0.4 ? { color: c, emit: 0.22, glowColor: '#e0533c', pulse: { f: 0.4, a: 0.7, g: 0.4 } } : { color: c, emit: 0.06 };
   }
   else { const wk = weekly(); for (const m of MUSCLES) { map[m] = { color: VOLC(wk[m]), emit: 0.05 }; if (R[m] < 40) map[m].pulse = tiredPulse, map[m].glowColor = '#e0533c'; } }
   return map;
@@ -1648,5 +1648,13 @@ async function boot() {
     if (!S.user && was) render();
   });
 }
-if ('serviceWorker' in navigator && !DEMO) navigator.serviceWorker.register('sw.js').catch(() => { });
+// обновления: проверяем новую версию при каждом открытии; если она пришла - перезагружаемся сразу
+// (в первые секунды после запуска) или при следующем возвращении в приложение, чтобы не сбить тренировку
+if ('serviceWorker' in navigator && !DEMO) {
+  const t0 = Date.now(), had = !!navigator.serviceWorker.controller; let fresh = false;
+  navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(reg => {
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState == 'visible') { if (fresh) location.reload(); else reg.update().catch(() => { }); } });
+  }).catch(() => { });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || fresh) return; fresh = true; if (Date.now() - t0 < 6000) location.reload(); });
+}
 boot();

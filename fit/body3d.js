@@ -245,7 +245,9 @@ function glowMat() {
         float a = (f*1.6 + 0.12 + band*1.4) * k + sc;
         gl_FragColor = vec4(col * a, 1.0);
       }`,
-    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false
+    blending: THREE.AdditiveBlending, transparent: true, depthWrite: false,
+    // тот же сдвиг глубины, что у мышц, иначе свечение прячется под мышцу и рябит
+    polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -6
   });
 }
 
@@ -326,7 +328,10 @@ export function createBody(el, opt = {}) {
     }
     g.computeBoundingBox(); const ctr = new THREE.Vector3(); g.boundingBox.getCenter(ctr);
     const na = g.attributes.normal, nn = new THREE.Vector3(); for (let i = 0; i < na.count; i++) nn.x += na.getX(i), nn.y += na.getY(i), nn.z += na.getZ(i);
-    anc[m] = { c: ctr, n: nn.normalize() };
+    // у части мышц (грудь, косые) нормали в модели смотрят внутрь: разворачиваем наружу от оси тела,
+    // иначе подпись думает, что мышца отвёрнута, и не показывает её
+    nn.normalize(); if (['chest', 'chest_up', 'obliques', 'serratus', 'neck'].includes(m) && nn.z < 0) nn.negate();
+    anc[m] = { c: ctr, n: nn };
   }
   function emitAnchors() {
     hero.updateMatrixWorld(); const out = [], w = W(), h = H(), cp = cam.position, p = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3();
