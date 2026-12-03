@@ -1,11 +1,11 @@
 // Superhero - ИИ-тренер. Режимы: chat (вопрос тренеру), parse (текст тренировки -> подходы).
-// Доступ: любой вошедший пользователь, 20 запросов в день (таблица fit_ai_log). Ключ Groq только в секретах сервера.
+// Доступ: любой вошедший пользователь; лимит в день считает сервер (fit_ai_quota: 20, Pro и владелец без лимита, админ может задать свой). Ключ Groq только в секретах сервера.
 import { createClient } from "npm:@supabase/supabase-js@2";
 
 const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!);
 const GROQ = Deno.env.get("GROQ_API_KEY") ?? "";
 const MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b"];
-const LIMIT = 20;
+const LIMIT0 = 20;
 const CORS = { "Access-Control-Allow-Origin": "*", "Access-Control-Allow-Headers": "authorization, x-client-info, apikey, content-type", "Access-Control-Allow-Methods": "POST, OPTIONS" };
 const json = (b: unknown, s = 200) => new Response(JSON.stringify(b), { status: s, headers: { ...CORS, "Content-Type": "application/json" } });
 
@@ -36,6 +36,8 @@ Deno.serve(async (req) => {
     const uid = data.user.id;
     const a = new Date(Date.now() + 5 * 3600e3), mid = new Date(Date.UTC(a.getUTCFullYear(), a.getUTCMonth(), a.getUTCDate()) - 5 * 3600e3);
     const { count } = await db.from("fit_ai_log").select("id", { count: "exact", head: true }).eq("user_id", uid).gte("at", mid.toISOString());
+    const { data: q } = await db.rpc("fit_ai_quota", { p_user: uid });
+    const LIMIT = typeof q === "number" ? q : LIMIT0;
     if ((count || 0) >= LIMIT) return json({ error: "limit", limit: LIMIT }, 429);
     if (!GROQ) return json({ error: "no_key" }, 500);
     const body = await req.json().catch(() => ({}));

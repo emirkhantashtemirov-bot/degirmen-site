@@ -107,7 +107,9 @@ const DB = {
     S.stats = Object.fromEntries((ms.data || []).map(x => [x.muscle, x])); foldStats();
     S.recs = Object.fromEntries((rc.data || []).map(x => [x.ex, x]));
     S.works = ws.data || []; S.sets = ss.data || []; S.progs = pr.data || []; S.food = fd.data || []; S.body = bd.data || [];
-    LS.set('cache', { prof: S.prof, stats: S.stats, recs: S.recs, works: S.works, sets: S.sets, progs: S.progs, food: S.food, body: S.body, at: Date.now() });
+    const [mp, ia] = await Promise.all([sb.rpc('fit_my_pro'), sb.rpc('fit_is_admin')]);
+    S.pro = mp.data || null; S.admin = ia.data === true;
+    LS.set('cache', { pro: S.pro, prof: S.prof, stats: S.stats, recs: S.recs, works: S.works, sets: S.sets, progs: S.progs, food: S.food, body: S.body, at: Date.now() });
   },
   async saveProfile(data, nick) {
     if (DEMO) { S.prof.data = data; return; }
@@ -1057,6 +1059,7 @@ const A = {
       <label class="row" style="margin-top:8px"><input type="checkbox" id="sthl" ${d.halal ? 'checked' : ''}> Халяль-режим</label>
       <label class="row" style="margin-top:8px"><input type="checkbox" id="stnm" ${d.namaz ? 'checked' : ''}> Учитывать время намаза</label>
       <button class="li" style="width:100%;margin-top:10px;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--tx)" data-a="pro"><div class="sp" style="text-align:left"><b>Superhero Pro</b><div class="xs mu">${isPro() ? 'включён' : '1 990 ₸ в месяц · есть код доступа?'}</div></div>${IC.fwd}</button>
+      ${S.admin ? `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--tx)" data-a="admin"><div class="sp" style="text-align:left"><b>Админ-панель</b><div class="xs mu">люди, Pro, коды, журнал</div></div>${IC.fwd}</button>` : ''}
       <button class="b p w" style="margin-top:14px" data-a="saveSettings">Сохранить</button>
       <div class="card" style="margin-top:14px"><div class="row"><h3 class="sp">Уведомления</h3><span class="tag">${S.pushOn ? 'включены' : 'выключены'}</span></div>
         <div class="xs mu" style="margin-bottom:8px">Напомню добрать белок и сходить в зал. На iPhone работают, только если приложение добавлено на главный экран.</div>
@@ -1433,6 +1436,7 @@ setInterval(() => { const t = $('#wtime'); if (t && S.w) t.textContent = `${Math
 function demoLoad() {
   if (S.prof) return;
   S.user = { id: 'demo' };
+  S.admin = new URLSearchParams(location.search).has('admin') || location.hostname != 'degirmen-navoi.kz';
   S.prof = { nick: 'Демо-герой', data: { sex: 'm', by: 2007, height: 178, weight: 77, tw: 72, goal: 'cut', days: 3, exp: 'mid', halal: true, namaz: true, city: 'almaty' }, xp: 0, rank: 0 };
   const now = Date.now(), day = 864e5, plan = [['bench', 80, 8], ['incline_bench', 60, 10], ['lateral_raise', 12, 14], ['pushdown_rope', 30, 12], ['row', 70, 10], ['lat_pulldown', 65, 10], ['barbell_curl', 35, 10], ['squat', 100, 6], ['rdl', 90, 8], ['calf_standing', 80, 12]];
   const days = [[0, 1, 2, 3], [4, 5, 6], [7, 8, 9]];
@@ -1597,7 +1601,7 @@ function seasonSheet(kind = S.bkind || 'fr') {
 
 // ---------- ПОДПИСКА И ЛИМИТ ТРЕНЕРА ----------
 const FREE_Q = 5;
-const isPro = () => !!(P().pro || LS.get('pro', null));
+const isPro = () => DEMO ? !!LS.get('pro', null) : !!S.pro?.pro;
 const qUsed = () => LS.get('q_' + dkey(), 0);
 // пока оплаты нет, на живом сайте лимит не включаем: в демо показываем, как он будет работать
 const PAY_LIVE = false;
@@ -1617,8 +1621,8 @@ function proSheet(why) {
 async function redeem(code) {
   code = code.trim().toUpperCase(); if (!code) return;
   if (DEMO) { if (code == 'SEMYA') { LS.set('pro', { src: 'code', at: Date.now() }); return true; } return false; }
-  try { const { data, error } = await sb.rpc('fit_redeem_code', { p_code: code }); if (error) throw error; if (data) { S.prof.data = { ...P(), pro: true }; return true; } return false; }
-  catch { toast('Коды доступа включатся после обновления сервера', 1); return null; }
+  try { const { data, error } = await sb.rpc('fit_redeem_code', { p_code: code }); if (error) throw error; if (data) { const r = await sb.rpc('fit_my_pro'); S.pro = r.data || { pro: true }; return true; } return false; }
+  catch (e) { toast(e.message || 'Не получилось', 1); return null; }
 }
 function aiLimitNote() { return isPro() || qLeft() === Infinity ? (isPro() ? '<div class="xs mu" style="margin-top:6px">Pro: вопросов без лимита. Тренер не врач: при боли - к специалисту.</div>' : '<div class="xs mu" style="margin-top:6px">Тренер не врач: при боли - к специалисту.</div>') : isPro() ? '<div class="xs mu" style="margin-top:6px">Pro: вопросов без лимита. Тренер не врач: при боли - к специалисту.</div>' : `<div class="xs mu" style="margin-top:6px">${t('Осталось {n} из {m} вопросов сегодня', { n: qLeft(), m: FREE_Q })} · <button class="lnk" data-a="pro">${t('безлимит в Pro')}</button>. Тренер не врач: при боли - к специалисту.</div>`; }
 
@@ -1637,6 +1641,96 @@ Object.assign(A, {
   async redeem() { const r = await redeem($('#pcode').value); if (r) { closeSheet(true); render(); toast('Pro включён. Спасибо!'); } else if (r === false) toast('Код не подошёл', 1); }
 });
 
+// ---------- АДМИН-ПАНЕЛЬ (только аккаунт владельца; сервер сам проверяет права в каждой функции) ----------
+const ADM = { tab: 'u', users: null, codes: null, log: null, u: null, cur: null, del: null };
+const admDemo = {
+  fit_admin_users: () => [
+    { id: 'demo', nick: 'Демо-герой', email: 'owner@example.com', level: 14, xp: 5120, bonus_xp: 0, workouts: 31, last: new Date().toISOString(), pro: true, pro_until: null, pro_src: 'owner', ai_today: 3, admin: true },
+    { id: 'd2', nick: 'Ахмед', email: 'ahmed@example.com', level: 9, xp: 2380, bonus_xp: 0, workouts: 12, last: new Date(Date.now() - 864e5).toISOString(), pro: true, pro_until: new Date(Date.now() + 20 * 864e5).toISOString(), pro_src: 'code:SH-SEMYA1', ai_today: 0 },
+    { id: 'd3', nick: 'Тимур', email: 'timur@example.com', level: 4, xp: 610, bonus_xp: 50, workouts: 3, last: new Date(Date.now() - 6 * 864e5).toISOString(), pro: false, ai_today: 1, ai_limit: 5 }],
+  fit_admin_user: (a) => ({ profile: { nick: admDemo.fit_admin_users().find(x => x.id == a.p_user)?.nick, bonus_xp: 0, level: 9, xp: 2380, data: { weight: 80, height: 180, goal: 'bulk', days: 3 } }, muscles: Object.entries(S.stats || {}).map(([m, x]) => ({ m, xp: Math.round(x.xp), lv: x.level })).sort((a, b) => b.xp - a.xp), records: Object.values(S.recs || {}).slice(0, 8), workouts: (S.works || []).slice(0, 8).map(w => ({ id: w.id, name: w.name, started_at: w.started_at, xp: Math.round(w.xp || 0), sets: S.sets.filter(s => s.workout_id == w.id).length })), body: [{ d: dkey(), weight: 80 }], food: [{ d: dkey(), kcal: 2350, p: 160, n: 6 }], codes: ['SH-SEMYA1'] }),
+  fit_admin_codes: () => [{ code: 'SH-SEMYA1', days: 30, max_uses: 5, used: 2, note: 'семья', created_at: new Date().toISOString() }],
+  fit_admin_log_list: () => [{ at: new Date().toISOString(), action: 'pro_on', who: 'Ахмед', detail: { days: 30 } }, { at: new Date(Date.now() - 36e5).toISOString(), action: 'code_add', who: null, detail: { code: 'SH-SEMYA1', days: 30, uses: 5 } }],
+};
+async function adm(fn, args = {}) {
+  if (DEMO) return admDemo[fn] ? admDemo[fn](args) : fn == 'fit_admin_code_add' ? (args.p_code || 'SH-' + Math.random().toString(16).slice(2, 8).toUpperCase()) : null;
+  const { data, error } = await sb.rpc(fn, args);
+  if (error) throw new Error(error.message == 'forbidden' ? 'Нет прав админа' : error.message);
+  return data;
+}
+const admAgo = t => { if (!t) return '-'; const d = (Date.now() - new Date(t)) / 864e5; return d < 1 ? 'сегодня' : d < 2 ? 'вчера' : Math.floor(d) + ' дн. назад'; };
+const admPro = u => u.admin ? 'владелец' : u.pro ? (u.pro_until ? 'Pro до ' + fdate(u.pro_until) : 'Pro навсегда') : 'обычный';
+const ACT_RU = { pro_on: 'выдал Pro', pro_off: 'забрал Pro', ai_limit: 'лимит тренера', edit: 'правка профиля', workout_del: 'удалил тренировку', code_add: 'создал код', code_del: 'удалил код' };
+function admMuscles(list) {
+  const m = Object.fromEntries((list || []).map(x => [x.m, { ...x }]));
+  if (m.chest_up) { const a = m.chest, b = m.chest_up; const xp = Math.max(a?.xp || 0, b.xp || 0, ((a?.xp || 0) + (b.xp || 0)) / 1.5); m.chest = { m: 'chest', xp: Math.round(xp), lv: lvlOf(xp) }; delete m.chest_up; }
+  return Object.values(m).sort((a, b) => b.xp - a.xp);
+}
+async function adminSheet(tab) {
+  if (tab) ADM.tab = tab;
+  const tabs = `<div class="chips" style="margin:8px 0 12px">${[['u', 'Люди'], ['c', 'Коды'], ['l', 'Журнал']].map(([k, n]) => `<button class="chip ${ADM.tab == k ? 'on' : ''}" data-a="admTab" data-k="${k}">${n}</button>`).join('')}</div>`;
+  sheet(`<h2>Админ-панель</h2>${tabs}<div id="admBody"><div class="empty sm">Загружаю…</div></div>`);
+  try {
+    let h = '';
+    if (ADM.tab == 'u') {
+      ADM.users = await adm('fit_admin_users') || [];
+      h = `<div class="xs mu" style="margin-bottom:6px">Всего: ${ADM.users.length} · Pro: ${ADM.users.filter(u => u.pro).length}</div>` + ADM.users.map(u => `<button class="li" style="width:100%;background:none;border-left:0;border-right:0;border-top:0;color:var(--tx);text-align:left" data-a="admUser" data-k="${u.id}"><div class="sp"><b>${esc(u.nick || 'без ника')}</b><div class="xs mu">${esc(u.email || '')} · ${admAgo(u.last)}</div></div><div style="text-align:right"><div class="sm">ур. ${u.level ?? 1} · ${u.workouts} трен.</div><div class="xs ${u.pro ? '' : 'mu'}" style="${u.pro ? 'color:var(--gold)' : ''}">${admPro(u)}</div></div></button>`).join('');
+    } else if (ADM.tab == 'c') {
+      ADM.codes = await adm('fit_admin_codes') || [];
+      h = `<div class="card"><h3>Новый код</h3>
+        <input class="in" id="acCode" placeholder="Код (пусто - придумаю сам)" autocapitalize="characters">
+        <div class="grid2" style="margin-top:8px"><div><label class="l">Дней Pro (0 - навсегда)</label><input class="in" id="acDays" inputmode="numeric" value="30"></div><div><label class="l">Сколько человек</label><input class="in" id="acUses" inputmode="numeric" value="1"></div></div>
+        <input class="in" id="acNote" placeholder="Для кого (заметка)" style="margin-top:8px">
+        <button class="b p w" style="margin-top:10px" data-a="admCodeAdd">Создать код</button></div>
+        ${ADM.codes.length ? ADM.codes.map(c => `<div class="li"><div class="sp"><b>${esc(c.code)}</b><div class="xs mu">${c.days ? c.days + ' дн.' : 'навсегда'} · использован ${c.used} из ${c.max_uses}${c.note ? ' · ' + esc(c.note) : ''}</div></div><button class="b s g" data-a="copyCode" data-k="${esc(c.code)}">копир.</button><button class="b s g" style="color:var(--red)" data-a="admCodeDel" data-k="${esc(c.code)}">${ADM.del == 'c:' + c.code ? 'точно?' : 'удалить'}</button></div>`).join('') : '<div class="empty sm">Кодов пока нет</div>'}`;
+    } else {
+      ADM.log = await adm('fit_admin_log_list', { p_limit: 100 }) || [];
+      h = ADM.log.length ? ADM.log.map(l => `<div class="li"><div class="sp"><b>${ACT_RU[l.action] || esc(l.action)}</b>${l.who ? ' · ' + esc(l.who) : ''}<div class="xs mu">${esc(Object.entries(l.detail || {}).filter(([, v]) => v != null && v !== '').map(([k, v]) => k + ': ' + v).join(', '))}</div></div><span class="xs mu">${fdate(l.at)} ${new Date(l.at).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span></div>`).join('') : '<div class="empty sm">Пока пусто</div>';
+    }
+    const b = $('#admBody'); if (b) b.innerHTML = h;
+  } catch (e) { const b = $('#admBody'); if (b) b.innerHTML = `<div class="empty sm">${esc(e.message)}</div>`; }
+}
+async function adminUser(id) {
+  ADM.cur = id;
+  const u = (ADM.users || []).find(x => x.id == id) || { id };
+  sheet(`<div class="row"><button class="ib" data-a="admTab" data-k="u" aria-label="Назад">${IC.back || '‹'}</button><h2 class="sp">${esc(u.nick || 'Пользователь')}</h2></div><div id="admU"><div class="empty sm">Загружаю…</div></div>`);
+  try {
+    const d = ADM.u = await adm('fit_admin_user', { p_user: id });
+    const pr = d.profile || {}, pd = pr.data || {};
+    const h = `<div class="xs mu">${[esc(u.email || ''), u.joined ? 'с нами с ' + fdate(u.joined) : '', 'был ' + admAgo(u.last)].filter(Boolean).join(' · ')}</div>
+      <div class="grid2" style="margin-top:10px"><div class="card" style="margin:0"><div class="xs mu">Уровень</div><b style="font-size:22px">${pr.level ?? 1}</b><div class="xs mu">${nf(pr.xp)} опыта</div></div><div class="card" style="margin:0"><div class="xs mu">Тренировок</div><b style="font-size:22px">${u.workouts ?? d.workouts.length}</b><div class="xs mu">ИИ сегодня: ${u.ai_today ?? 0}</div></div></div>
+      <div class="card"><div class="row"><h3 class="sp">Pro</h3><span class="tag">${admPro(u)}</span></div>
+        ${u.admin ? '<div class="xs mu">Это твой аккаунт, у него всё без лимитов.</div>' : `<div class="chips" style="flex-wrap:wrap"><button class="chip" data-a="admPro" data-k="30">30 дней</button><button class="chip" data-a="admPro" data-k="90">90 дней</button><button class="chip" data-a="admPro" data-k="365">год</button><button class="chip" data-a="admPro" data-k="0">навсегда</button>${u.pro ? `<button class="chip" style="color:var(--red)" data-a="admProOff">${ADM.del == 'pro' ? 'точно забрать?' : 'забрать Pro'}</button>` : ''}</div>
+        <label class="l">Лимит вопросов тренеру в день (пусто - как у всех)</label><div class="row"><input class="in sp" id="auLim" inputmode="numeric" value="${u.ai_limit ?? ''}"><button class="b s" data-a="admLimit">OK</button></div>`}</div>
+      <div class="card"><h3>Профиль</h3><div class="xs mu" style="margin-bottom:6px">Вес ${pd.weight || '-'} кг · рост ${pd.height || '-'} см · цель ${({ cut: 'сушка', keep: 'поддержание', bulk: 'масса' })[pd.goal] || '-'} · ${pd.days || '-'} трен./нед.</div>
+        <div class="grid2"><div><label class="l">Ник</label><input class="in" id="auNick" value="${esc(pr.nick || '')}"></div><div><label class="l">Бонус опыта</label><input class="in" id="auBonus" inputmode="decimal" value="${pr.bonus_xp ?? 0}"></div></div>
+        <button class="b w" style="margin-top:8px" data-a="admEdit">Сохранить профиль</button></div>
+      <div class="card"><h3>Мышцы</h3>${admMuscles(d.muscles).map(m => `<div class="li"><div class="sp">${esc(MN[m.m] || m.m)}</div><b>ур. ${m.lv}</b><span class="xs mu" style="width:64px;text-align:right">${nf(m.xp)} xp</span></div>`).join('') || '<div class="empty sm">Нет данных</div>'}</div>
+      <div class="card"><h3>Рекорды</h3>${d.records.map(r => `<div class="li"><div class="sp">${esc(exName(r.ex))}</div><b>${nf(r.w, 1)}×${r.reps}</b><span class="xs mu" style="width:64px;text-align:right">≈${nf(r.e1rm)} кг</span></div>`).join('') || '<div class="empty sm">Нет</div>'}</div>
+      <div class="card"><h3>Тренировки</h3>${d.workouts.map(w => `<div class="li"><div class="sp">${esc(w.name || 'Тренировка')}<div class="xs mu">${fdate(w.started_at)} · ${w.sets} подх. · ${nf(w.xp)} xp</div></div><button class="b s g" style="color:var(--red)" data-a="admWDel" data-k="${w.id}">${ADM.del == 'w:' + w.id ? 'точно?' : 'удалить'}</button></div>`).join('') || '<div class="empty sm">Нет</div>'}</div>
+      <div class="card"><h3>Вес</h3>${d.body.map(b => `<div class="li"><div class="sp">${fdate(b.d)}</div><b>${b.weight ? nf(b.weight, 1) + ' кг' : '-'}</b>${b.waist ? `<span class="xs mu">талия ${nf(b.waist, 1)}</span>` : ''}</div>`).join('') || '<div class="empty sm">Нет</div>'}</div>
+      <div class="card"><h3>Питание, 14 дней</h3>${d.food.map(f => `<div class="li"><div class="sp">${fdate(f.d)}</div><b>${nf(f.kcal)} ккал</b><span class="xs mu">белок ${nf(f.p)} г</span></div>`).join('') || '<div class="empty sm">Нет</div>'}</div>
+      ${d.codes.length ? `<div class="xs mu" style="text-align:center">Коды: ${d.codes.map(esc).join(', ')}</div>` : ''}`;
+    const b = $('#admU'); if (b) b.innerHTML = h;
+  } catch (e) { const b = $('#admU'); if (b) b.innerHTML = `<div class="empty sm">${esc(e.message)}</div>`; }
+}
+async function admDo(fn, args, ok, back) {
+  try { await adm(fn, args); ADM.del = null; toast(ok); if (DEMO) return; ADM.users = await adm('fit_admin_users'); back(); }
+  catch (e) { toast(e.message, 1); }
+}
+Object.assign(A, {
+  admin() { ADM.del = null; adminSheet('u'); },
+  admTab(el) { ADM.del = null; adminSheet(el.dataset.k); },
+  admUser(el) { ADM.del = null; adminUser(el.dataset.k); },
+  admPro(el) { const n = +el.dataset.k; admDo('fit_admin_set_pro', { p_user: ADM.cur, p_days: n, p_note: null }, n ? `Pro выдан на ${n} дн.` : 'Pro выдан навсегда', () => adminUser(ADM.cur)); },
+  admProOff() { if (ADM.del != 'pro') { ADM.del = 'pro'; return adminUser(ADM.cur); } admDo('fit_admin_revoke_pro', { p_user: ADM.cur }, 'Pro забран', () => adminUser(ADM.cur)); },
+  admLimit() { const v = $('#auLim').value.trim(); admDo('fit_admin_set_ai_limit', { p_user: ADM.cur, p_limit: v === '' ? null : Math.max(0, parseInt(v) || 0) }, 'Лимит сохранён', () => adminUser(ADM.cur)); },
+  admEdit() { admDo('fit_admin_edit', { p_user: ADM.cur, p_nick: $('#auNick').value, p_bonus_xp: +$('#auBonus').value.replace(',', '.') || 0 }, 'Профиль сохранён, опыт пересчитан', () => adminUser(ADM.cur)); },
+  admWDel(el) { const k = 'w:' + el.dataset.k; if (ADM.del != k) { ADM.del = k; el.textContent = 'точно?'; return; } admDo('fit_admin_delete_workout', { p_user: ADM.cur, p_id: el.dataset.k }, 'Тренировка удалена, уровни пересчитаны', () => adminUser(ADM.cur)); },
+  async admCodeAdd() { try { const c = await adm('fit_admin_code_add', { p_code: $('#acCode').value.trim(), p_days: parseInt($('#acDays').value) || 0, p_uses: parseInt($('#acUses').value) || 1, p_note: $('#acNote').value.trim() || null }); try { navigator.clipboard.writeText(c); } catch { } toast(`Код ${c} создан и скопирован`); adminSheet('c'); } catch (e) { toast(e.message.includes('duplicate') ? 'Такой код уже есть' : e.message.includes('bad_code') ? 'Код: только латиница, цифры и дефис' : e.message, 1); } },
+  admCodeDel(el) { const k = 'c:' + el.dataset.k; if (ADM.del != k) { ADM.del = k; el.textContent = 'точно?'; return; } admDo('fit_admin_code_del', { p_code: el.dataset.k }, 'Код удалён', () => adminSheet('c')); },
+});
+
 // ---------- запуск ----------
 async function boot() {
   try {
@@ -1647,7 +1741,7 @@ async function boot() {
   const c = LS.get('cache', null);
   const { data: { session } } = await sb.auth.getSession();
   S.user = session?.user || null;
-  if (S.user && c) { Object.assign(S, { prof: c.prof, stats: c.stats, recs: c.recs, works: c.works, sets: c.sets, progs: c.progs, food: c.food, body: c.body }); render(); }
+  if (S.user && c) { Object.assign(S, { pro: c.pro, prof: c.prof, stats: c.stats, recs: c.recs, works: c.works, sets: c.sets, progs: c.progs, food: c.food, body: c.body }); render(); }
   if (S.user) { try { await DB.load(); } catch (e) { if (!c) toast('Нет связи с сервером', 1); } }
   S.anim = 'enter-r'; render(); flushQ();
   sb.auth.onAuthStateChange(async (ev, ses) => {
