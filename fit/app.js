@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES as M3D } from './body3d.js?v=9';
+import { createBody, MUSCLES as M3D } from './body3d.js?v=10';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 // грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
@@ -515,12 +515,21 @@ function coFrame(list) {
   let html = '', path = '', i = 0;
   for (const [col, side] of [[L, 'l'], [Rr, 'r']]) for (const p of col) {
     const d = coData(p.m), lx = side == 'l' ? 10 : W - 10 - lw, ex = side == 'l' ? lx + lw + 4 : lx - 4;
-    html += `<div class="cl ${side == 'r' ? 'r' : ''}" data-a="muscle" data-k="${p.m}" style="left:${lx}px;top:${p.ly - 17}px;width:${lw}px;animation-delay:${i++ * 45}ms"><span class="n ${d.cls}" ${d.bg ? `style="background:${d.bg}"` : ''}>${d.n}</span><span class="tx"><b>${MN[p.m]}${d.tired ? ' <span class="rdot"></span>' : ''}</b><i>${esc(d.sub)}</i></span></div>`;
+    html += `<div class="cl ${side == 'r' ? 'r' : ''}" data-a="muscle" data-k="${p.m}" style="left:${Math.round(lx)}px;top:${Math.round(p.ly - 17)}px;width:${Math.round(lw)}px;animation-delay:${i++ * 45}ms"><span class="n ${d.cls}" ${d.bg ? `style="background:${d.bg}"` : ''}>${d.n}</span><span class="tx"><b>${MN[p.m]}${d.tired ? ' <span class="rdot"></span>' : ''}</b><i>${esc(d.sub)}</i></span></div>`;
     const mx = side == 'l' ? Math.min(p.x - 14, ex + 18) : Math.max(p.x + 14, ex - 18);
     path += `<path d="M${ex.toFixed(1)},${p.ly.toFixed(1)}L${mx.toFixed(1)},${p.ly.toFixed(1)}L${p.x.toFixed(1)},${p.y.toFixed(1)}"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.4"/>`;
   }
-  if (box.dataset.h != html) { box.innerHTML = html; box.dataset.h = html; }
-  svg.innerHTML = path;
+  // одни и те же подписи не пересоздаём: только двигаем, иначе они заново проявляются и мигают
+  const tmp = document.createElement('div'); tmp.innerHTML = html;
+  const want = [...tmp.children], have = new Map([...box.children].map(e => [e.dataset.k + (e.classList.contains('r') ? 'r' : 'l'), e]));
+  const keep = new Set();
+  for (const n of want) {
+    const k = n.dataset.k + (n.classList.contains('r') ? 'r' : 'l'), o = have.get(k);
+    if (o && o.innerHTML == n.innerHTML) { o.style.left = n.style.left; o.style.top = n.style.top; o.style.width = n.style.width; keep.add(o); }
+    else { if (o) o.remove(); box.appendChild(n); keep.add(n); }
+  }
+  for (const e of [...box.children]) if (!keep.has(e)) e.remove();
+  if (svg.dataset.p != path) { svg.innerHTML = path; svg.dataset.p = path; }
 }
 // подписи не бегают за моделью: пока её крутят, они плавно гаснут, а когда модель остановилась
 // спереди или сзади - раскладываются заново и проявляются
@@ -533,7 +542,10 @@ function coTick(list, info) {
     CT.near = near;
     const h = $('.hhd small'); if (h) h.textContent = `${RANKS[rankIdx()]} · ${t(near == 'back' ? 'вид сзади' : near ? 'вид спереди' : 'вид сбоку')}`;
   }
-  if (info.moving) { CT.still = 0; if (CT.shown) { CT.shown = false; co.classList.add('hid'); } return; }
+  // скорость камеры в конце плавной остановки скачет около порога: прячем подписи, только если
+  // модель крутят дольше 150 мс подряд, а показываем после 260 мс покоя
+  if (info.moving) { CT.still = 0; if (!CT.mv) CT.mv = now; if (CT.shown && now - CT.mv > 150) { CT.shown = false; co.classList.add('hid'); } if (CT.shown) return; return; }
+  CT.mv = 0;
   if (!CT.still) CT.still = now;
   if (!CT.shown && now - CT.still > 260) { CO.at = 0; coFrame(list); CT.shown = true; CT.last = now; co.classList.remove('hid'); return; }
   if (CT.shown && (CO.mode != S.mode || now - CT.last > 1000)) { CT.last = now; coFrame(list); }

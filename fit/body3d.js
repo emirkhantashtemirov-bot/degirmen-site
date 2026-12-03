@@ -349,7 +349,9 @@ export function createBody(el, opt = {}) {
     // угол камеры и движется ли модель: подписи прячутся на время вращения
     const az = Math.atan2(cp.x - ctl.target.x, cp.z - ctl.target.z), lp = S.lastCam;
     const nowT = performance.now(), dt = Math.max(1, nowT - (S.lastT || 0)) / 1000;
-    const moving = ctl.autoRotate || !lp || lp.distanceTo(cp) / dt > 0.12;
+    // скорость сглаживаем, иначе на неровной частоте кадров она прыгает через порог и подписи мигают
+    S.spd = lp ? (S.spd || 0) * 0.7 + lp.distanceTo(cp) / dt * 0.3 : 1;
+    const moving = ctl.autoRotate || !lp || S.spd > 0.12;
     S.lastCam = cp.clone(); S.lastT = nowT;
     opt.onFrame(out, { az, moving });
   }
