@@ -193,8 +193,9 @@ function skinGeoms() {
   const L = [], R = [];
   L.push(loftTorso());
   L.push(tube(V(0, 1.47, -0.01), V(0, 1.62, -0.012), 0.056, 0.05));      // шея
-  L.push(blob(V(0, 1.7, 0.004), 0.088, 0.112, 0.1, 32));                   // голова
-  L.push(blob(V(0, 1.635, 0.03), 0.06, 0.04, 0.06));                       // челюсть
+  L.push(blob(V(0, 1.724, -0.006), 0.08, 0.094, 0.092, 32));               // свод черепа
+  L.push(blob(V(0, 1.668, 0.02), 0.062, 0.07, 0.07, 28));                  // лицо и челюсть
+  L.push(blob(V(0, 1.626, 0.046), 0.03, 0.026, 0.03, 20));                 // подбородок
   L.push(blob(V(0, 0.87, 0.0), 0.15, 0.07, 0.1));                          // таз низ
   const sh = [[B.uarm, 0.997], [B.farm, 1], [B.thigh, 1], [B.shin, 1]];
   sh.forEach(([b, k]) => R.push(tube(b.a, b.b, b.r0 * 0.93 * k, b.r1 * 0.93)));
@@ -205,6 +206,8 @@ function skinGeoms() {
   R.push(blob(V(0.116, 0.07, -0.006), 0.03, 0.035, 0.032));                            // лодыжка
   R.push(blob(V(0.12, 0.03, 0.045), 0.042, 0.03, 0.11));                               // стопа
   R.push(blob(V(0.09, 0.89, 0.0), 0.085, 0.09, 0.09));                                 // верх бедра
+  R.push(blob(V(0.044, 1.648, 0.008), 0.024, 0.034, 0.042));                            // угол челюсти
+  R.push(blob(V(0.083, 1.69, -0.008), 0.011, 0.027, 0.019));                           // ухо
   R.push(tube(V(0.02, 1.445, 0.06), V(0.17, 1.46, 0.0), 0.012, 0.012, 10));            // ключица
   const clean = a => a.map(g => { g.deleteAttribute('uv'); return g; });
   return { center: mergeGeometries(clean(L)), side: mergeGeometries(clean(R)) };
@@ -248,55 +251,102 @@ function glowMat() {
 
 // ---------- сцена ----------
 export function createBody(el, opt = {}) {
+  const ST = opt.style || '';
+  const FLAT = ST === 'comic' || ST === 'atlas';
   const W = () => el.clientWidth || 300, H = () => el.clientHeight || 400;
-  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance' });
+  const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true, powerPreference: 'high-performance', precision: 'highp' });
   renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   renderer.setSize(W(), H());
   renderer.outputColorSpace = THREE.SRGBColorSpace;
-  renderer.toneMapping = THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
+  renderer.toneMapping = FLAT ? THREE.NoToneMapping : THREE.ACESFilmicToneMapping; renderer.toneMappingExposure = 1.1;
   el.appendChild(renderer.domElement);
   const scene = new THREE.Scene();
-  const cam = new THREE.PerspectiveCamera(30, W() / H(), 0.1, 20);
-  const DIST = opt.dist || 4.1;
+  const cam = new THREE.PerspectiveCamera(30, W() / H(), 0.5, 9);
+  const DIST = opt.dist || 4.6;
   cam.position.set(0, 1.0, DIST);
   const ctl = new OrbitControls(cam, renderer.domElement);
-  ctl.target.set(0, 0.9, 0); ctl.enablePan = false; ctl.enableDamping = true; ctl.dampingFactor = 0.08;
-  ctl.minDistance = 1.4; ctl.maxDistance = 4.6; ctl.minPolarAngle = 1.05; ctl.maxPolarAngle = 1.95;
+  ctl.target.set(0, 0.97, 0); ctl.enablePan = false; ctl.enableDamping = true; ctl.dampingFactor = 0.08;
+  ctl.minDistance = 1.4; ctl.maxDistance = 5; ctl.minPolarAngle = 1.05; ctl.maxPolarAngle = 1.95;
   ctl.rotateSpeed = 0.7; ctl.autoRotate = opt.autoRotate !== false; ctl.autoRotateSpeed = 0.8;
+  if (opt.yaw) { cam.position.set(Math.sin(opt.yaw)*DIST, 1.0, Math.cos(opt.yaw)*DIST); }
+  if (opt.ty) ctl.target.y = opt.ty;
 
-  scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x12141c, 0.9));
+  if (FLAT) { scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, ST==='atlas'?1.6:1.2)); const k2 = new THREE.DirectionalLight(0xffffff, ST==='atlas'?1.4:2.4); k2.position.set(1.8, 3, 3); scene.add(k2); }
+  else {
+  scene.add(new THREE.HemisphereLight(0x9fb4ff, 0x12141c, 0.45));
   const key = new THREE.DirectionalLight(0xffffff, 2.2); key.position.set(1.5, 3, 3); scene.add(key);
   const rim1 = new THREE.DirectionalLight(0x5b8cff, 2.6); rim1.position.set(-3, 2, -2.5); scene.add(rim1);
-  const rim2 = new THREE.DirectionalLight(0xb15cff, 1.8); rim2.position.set(3, 1.2, -2.5); scene.add(rim2);
+  const rim2 = new THREE.DirectionalLight(0x8fa6ff, 1.2); rim2.position.set(3, 1.2, -2.5); scene.add(rim2);
   const fill = new THREE.DirectionalLight(0xffd7a8, 0.5); fill.position.set(0, -1, 2); scene.add(fill);
+  }
 
   // подиум
   const pc = document.createElement('canvas'); pc.width = pc.height = 256;
   const px = pc.getContext('2d'), gr = px.createRadialGradient(128, 128, 10, 128, 128, 128);
-  gr.addColorStop(0, 'rgba(120,150,255,0.55)'); gr.addColorStop(0.55, 'rgba(90,110,255,0.18)'); gr.addColorStop(0.9, 'rgba(160,90,255,0.35)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
+  gr.addColorStop(0, 'rgba(255,190,90,0.35)'); gr.addColorStop(0.55, 'rgba(255,160,60,0.08)'); gr.addColorStop(0.92, 'rgba(255,176,32,0.28)'); gr.addColorStop(1, 'rgba(0,0,0,0)');
   px.fillStyle = gr; px.fillRect(0, 0, 256, 256);
   const disc = new THREE.Mesh(new THREE.CircleGeometry(0.62, 64), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending }));
-  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.002; scene.add(disc);
+  disc.rotation.x = -Math.PI / 2; disc.position.y = 0.002; if (!FLAT && !opt.noDisc) scene.add(disc);
+  if (FLAT && !opt.noDisc) { const sc2 = document.createElement('canvas'); sc2.width = sc2.height = 128; const sx2 = sc2.getContext('2d'), g2 = sx2.createRadialGradient(64, 64, 4, 64, 64, 64); g2.addColorStop(0, 'rgba(0,0,0,0.55)'); g2.addColorStop(1, 'rgba(0,0,0,0)'); sx2.fillStyle = g2; sx2.fillRect(0, 0, 128, 128);
+    const sh2 = new THREE.Mesh(new THREE.CircleGeometry(0.42, 48), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc2), transparent: true, depthWrite: false })); sh2.rotation.x = -Math.PI / 2; sh2.scale.set(1, 0.55, 1); sh2.position.y = 0.001; scene.add(sh2); }
+  const tc = document.createElement('canvas'); tc.width = 4; tc.height = 1; const tx = tc.getContext('2d'); ['#7a7a7a','#b8b8b8','#ffffff','#ffffff'].forEach((c,i)=>{tx.fillStyle=c;tx.fillRect(i,0,1,1);}); const grad = new THREE.CanvasTexture(tc); grad.minFilter = grad.magFilter = THREE.NearestFilter; grad.colorSpace = THREE.NoColorSpace;
+  const outlines = [];
+  const olMat = new THREE.ShaderMaterial({ uniforms:{ w:{value: ST==='atlas'?0.0035:0.009}, c:{value:new THREE.Color(opt.ol || (ST==='atlas'?0x3a2a1e:0x0b0b0f))} }, side: THREE.BackSide,
+    vertexShader:`uniform float w; void main(){ vec3 p = position + normal * w; gl_Position = projectionMatrix * modelViewMatrix * vec4(p,1.0); }`,
+    fragmentShader:`uniform vec3 c; void main(){ gl_FragColor = vec4(c,1.0);
+#include <colorspace_fragment>
+ }` });
+  const addOl = (mesh) => { if (!FLAT || opt.ol === false) return; const o = new THREE.Mesh(mesh.geometry, olMat); o.scale.copy(mesh.scale); hero.add(o); };
 
   const hero = new THREE.Group(); scene.add(hero);
-  const skinMat = new THREE.MeshPhysicalMaterial({ color: 0x161b27, roughness: 0.7, metalness: 0.1, clearcoat: 0.1, sheen: 0.6, sheenColor: new THREE.Color(0x3a4a7a) });
+  const skinMat = new THREE.ShaderMaterial({ uniforms:{},
+    vertexShader:`varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 w=modelMatrix*vec4(position,1.0); vY=w.y; vec4 mv=viewMatrix*w; vN=normalize(normalMatrix*normal); vV=normalize(-mv.xyz); gl_Position=projectionMatrix*mv; }`,
+    fragmentShader:`varying vec3 vN; varying vec3 vV; varying float vY; void main(){ float d=abs(dot(normalize(vN),normalize(vV))); float f=pow(1.0-d,2.6); vec3 base=vec3(0.0015,0.0018,0.003); vec3 rim=vec3(0.10,0.13,0.24)*f; gl_FragColor=vec4(base+rim,1.0);
+#include <colorspace_fragment>
+ }` });
+  const skinFlat = ST==='comic' ? new THREE.MeshToonMaterial({ color: 0xf3ead9, gradientMap: grad }) : ST==='atlas' ? new THREE.MeshLambertMaterial({ color: opt.skin || 0xf1e7d4 }) : null;
   const sk = skinGeoms();
-  hero.add(new THREE.Mesh(sk.center, skinMat));
-  const sR = new THREE.Mesh(sk.side, skinMat), sL = sR.clone(); sL.scale.x = -1; hero.add(sR, sL);
+  const sm = skinFlat || skinMat; const sC = new THREE.Mesh(sk.center, sm); hero.add(sC);
+  const sR = new THREE.Mesh(sk.side, sm), sL = sR.clone(); sL.scale.x = -1; hero.add(sR, sL); addOl(sC); addOl(sR); addOl(sL);
 
-  const fiber = fiberMap();
-  const mats = {}, glows = {}, meshes = [];
+  const fiber = fiberMap(); fiber.anisotropy = Math.min(8, renderer.capabilities.getMaxAnisotropy()); fiber.minFilter = THREE.LinearMipmapLinearFilter;
+  const mats = {}, glows = {}, meshes = [], anc = {};
   const geo = anatomy();
   for (const m of MUSCLES) {
     if (!geo[m]) continue;
     const g = mergeGeometries(geo[m]);
-    mats[m] = new THREE.MeshPhysicalMaterial({ color: 0x6b7286, emissive: 0x000000, roughness: 0.42, metalness: 0.05, clearcoat: 0.55, clearcoatRoughness: 0.35, normalMap: fiber, normalScale: new THREE.Vector2(0.7, 0.7), side: THREE.DoubleSide });
+    mats[m] = ST==='comic' ? new THREE.MeshToonMaterial({ color: 0xffffff, emissive: 0x000000, gradientMap: grad, side: THREE.DoubleSide }) : ST==='atlas' ? new THREE.MeshStandardMaterial({ color: 0xffffff, emissive: 0x000000, roughness: 0.85, normalMap: fiber, normalScale: new THREE.Vector2(0.6,0.6), side: THREE.DoubleSide }) : new THREE.MeshPhysicalMaterial({ color: 0x6b7286, emissive: 0x000000, roughness: 0.6, metalness: 0.0, clearcoat: 0.15, clearcoatRoughness: 0.6, normalMap: fiber, normalScale: new THREE.Vector2(0.45, 0.45), side: THREE.DoubleSide });
+    // мышцы лежат прямо на коже: сдвиг глубины, чтобы они не спорили с ней за пиксели и не мерцали
+    mats[m].polygonOffset = true; mats[m].polygonOffsetFactor = -2; mats[m].polygonOffsetUnits = -4;
     glows[m] = glowMat();
     for (const sx of [1, -1]) {
       const mesh = new THREE.Mesh(g, mats[m]); mesh.scale.x = sx; mesh.userData.m = m;
       const gl = new THREE.Mesh(g, glows[m]); gl.scale.x = sx; gl.visible = false; gl.renderOrder = 2;
       hero.add(mesh, gl); meshes.push(mesh); mesh.userData.glow = gl;
     }
+    g.computeBoundingBox(); const ctr = new THREE.Vector3(); g.boundingBox.getCenter(ctr);
+    const na = g.attributes.normal, nn = new THREE.Vector3(); for (let i = 0; i < na.count; i++) nn.x += na.getX(i), nn.y += na.getY(i), nn.z += na.getZ(i);
+    anc[m] = { c: ctr, n: nn.normalize() };
+  }
+  function emitAnchors() {
+    hero.updateMatrixWorld(); const out = [], w = W(), h = H(), cp = cam.position, p = new THREE.Vector3(), n = new THREE.Vector3(), d = new THREE.Vector3();
+    for (const m in anc) {
+      const two = [];
+      for (const sx of [1, -1]) {
+        p.set(anc[m].c.x * sx, anc[m].c.y, anc[m].c.z).applyMatrix4(hero.matrixWorld);
+        n.set(anc[m].n.x * sx, anc[m].n.y, anc[m].n.z).transformDirection(hero.matrixWorld);
+        const f = n.dot(d.copy(cp).sub(p).normalize()), v = p.clone().project(cam);
+        two.push({ f, x: (v.x + 1) / 2 * w, y: (1 - v.y) / 2 * h });
+      }
+      two.sort((a, b) => b.f - a.f);
+      out.push({ m, x: two[0].x, y: two[0].y, f: two[0].f, alt: two[1] });
+    }
+    // угол камеры и движется ли модель: подписи прячутся на время вращения
+    const az = Math.atan2(cp.x - ctl.target.x, cp.z - ctl.target.z), lp = S.lastCam;
+    const nowT = performance.now(), dt = Math.max(1, nowT - (S.lastT || 0)) / 1000;
+    const moving = ctl.autoRotate || !lp || lp.distanceTo(cp) / dt > 0.12;
+    S.lastCam = cp.clone(); S.lastT = nowT;
+    opt.onFrame(out, { az, moving });
   }
 
   // нажатие на мышцу
@@ -306,16 +356,18 @@ export function createBody(el, opt = {}) {
   cv.style.touchAction = 'none';
   const onDown = e => { down = { x: e.clientX, y: e.clientY, t: Date.now() }; ctl.autoRotate = false; clearTimeout(S.idle); };
   const onUp = e => {
+    const d0 = down; down = null;
     S.idle = setTimeout(() => { ctl.autoRotate = opt.autoRotate !== false; }, 6000);
-    if (!down || Math.hypot(e.clientX - down.x, e.clientY - down.y) > 8 || Date.now() - down.t > 600) return;
+    if (!d0 || Math.hypot(e.clientX - d0.x, e.clientY - d0.y) > 8 || Date.now() - d0.t > 600) return;
     const r = cv.getBoundingClientRect();
     ndc.set(((e.clientX - r.left) / r.width) * 2 - 1, -((e.clientY - r.top) / r.height) * 2 + 1);
     ray.setFromCamera(ndc, cam);
     const hit = ray.intersectObjects(meshes, false)[0];
-    if (hit) { api.select(hit.object.userData.m); opt.onPick && opt.onPick(hit.object.userData.m); }
-    else { api.select(null); opt.onPick && opt.onPick(null); }
+    const pt = { x: e.clientX - r.left, y: e.clientY - r.top };
+    if (hit) { api.select(hit.object.userData.m); opt.onPick && opt.onPick(hit.object.userData.m, pt); }
+    else { api.select(null); opt.onPick && opt.onPick(null, pt); }
   };
-  cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointerup', onUp);
+  cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', () => { down = null; });
 
   const S = { sel: null, flash: {}, glow: {}, raf: 0, vis: true, idle: 0, tc: {}, te: {}, pulse: {}, wave: {}, t0: performance.now() };
   const clock = new THREE.Clock();
@@ -324,7 +376,7 @@ export function createBody(el, opt = {}) {
     if (!S.vis) return;
     const t = clock.getElapsedTime(), since = (performance.now() - S.t0) / 1000;
     // появление: камера подъезжает, по телу снизу вверх проходит луч сканера
-    if (since < 1.6) { const e = 1 - Math.pow(1 - Math.min(1, since / 1.4), 3); const d = DIST + 2.1 - 2.1 * e; const dir = cam.position.clone().sub(ctl.target).normalize(); cam.position.copy(ctl.target).addScaledVector(dir, d); }
+    if (since < 1.6 && !opt.noIntro) { const e = 1 - Math.pow(1 - Math.min(1, since / 1.4), 3); const d = DIST + 2.1 - 2.1 * e; const dir = cam.position.clone().sub(ctl.target).normalize(); cam.position.copy(ctl.target).addScaledVector(dir, d); }
     const scan = since < 2.2 ? -0.1 + since * 1.0 : -1;
     ctl.update();
     for (const m in mats) {
@@ -332,17 +384,17 @@ export function createBody(el, opt = {}) {
       if (S.tc[m]) { mats[m].color.lerp(S.tc[m], 0.09); mats[m].emissive.lerp(S.te[m], 0.09); }
       const p = S.pulse[m];
       if (p) { const ph = (Math.sin(t * p.f * Math.PI * 2 + m.length * 0.7) + 1) / 2, sh = p.beat ? Math.pow(ph, 6) : ph; mats[m].emissiveIntensity = 1 + p.a * sh; }
-      else mats[m].emissiveIntensity = 1 + 0.25 * (Math.sin(t * 1.1 + m.length) + 1) / 2;
-      let k = S.glow[m] || 0;
+      else mats[m].emissiveIntensity = 1; // без «дыхания»: на телефоне оно выглядело как мерцание
+      let k = Math.max(S.glow[m] || 0, S.sat && S.sat[m] ? 0.22 : 0);
       if (p && p.g) k = Math.max(k, p.g * (p.beat ? Math.pow((Math.sin(t * p.f * Math.PI * 2 + m.length * 0.7) + 1) / 2, 6) : (Math.sin(t * p.f * Math.PI * 2 + m.length * 0.7) + 1) / 2));
       if (S.sel === m) k = Math.max(k, 0.55 + 0.35 * Math.sin(t * 5));
       const f = S.flash[m]; if (f) { const a = (performance.now() - f) / 1400; if (a > 1) delete S.flash[m]; else k = Math.max(k, 1.6 * (1 - a)); }
       if (k > 0 && S.glow[m] >= 0.7) k *= 0.85 + 0.15 * Math.sin(t * 2.4 + m.length);
       const g = glows[m].uniforms; g.k.value = k; g.t.value = t; g.wave.value = S.wave[m] || 0; g.scan.value = scan;
     }
-    for (const ms of meshes) { const g = glows[ms.userData.m].uniforms; ms.userData.glow.visible = g.k.value > 0.01 || g.scan.value > -0.5; }
+    for (const ms of meshes) { const g = glows[ms.userData.m].uniforms; ms.userData.glow.visible = !opt.noGlow && (g.k.value > 0.01 || (!FLAT && g.scan.value > -0.5)); }
+    if (opt.onFrame) emitAnchors();
     disc.material.opacity = 0.85 + 0.15 * Math.sin(t * 1.5);
-    hero.position.y = 0.006 * Math.sin(t * 1.3); // лёгкое «дыхание»
     renderer.render(scene, cam);
   }
   frame();
@@ -361,7 +413,7 @@ export function createBody(el, opt = {}) {
       const first = !Object.keys(S.tc).length;
       for (const m in mats) {
         const o = map[m] || {}, c = new THREE.Color(o.color || '#5d6478');
-        S.tc[m] = c; S.te[m] = c.clone().multiplyScalar(o.emit ?? 0.12);
+        S.tc[m] = c; if (FLAT) { S.te[m] = c.clone().multiplyScalar(o.emit || 0); } else { const hs={}; c.getHSL(hs); S.te[m] = c.clone().multiplyScalar(hs.s > 0.5 ? Math.max(o.emit ?? 0.12, 0.32) : 0.02); S.sat = S.sat || {}; S.sat[m] = hs.s > 0.5; if (hs.s <= 0.5) c.multiplyScalar(0.35); }
         if (first) { mats[m].color.copy(c); mats[m].emissive.copy(S.te[m]); }
         S.glow[m] = o.glow || 0; S.pulse[m] = o.pulse || null; S.wave[m] = o.wave || 0;
         glows[m].uniforms.col.value.set(o.glowColor || o.color || '#ffffff');

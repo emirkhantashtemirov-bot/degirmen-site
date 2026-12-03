@@ -1,7 +1,9 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES } from './body3d.js?v=4';
+import { createBody, MUSCLES } from './body3d.js?v=7';
+import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
+import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 
 const SB_URL = 'https://nctmbakzbzzkygndaklr.supabase.co';
 const SB_KEY = 'eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jdG1iYWt6Ynp6a3lnbmRha2xyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTAxNDQsImV4cCI6MjEwNjY4NjE0NH0.Bg8pBWWaVWsMhdiPBqIwoU2Rx_DkaWpYllj6SpHGnig';
@@ -20,9 +22,14 @@ let EX = {}, EXL = [], FOODS = [];
 
 const lvlOf = x => Math.max(1, Math.floor(Math.pow(Math.max(0, x) / 40, 1 / 1.6)));
 const xpFor = n => 40 * Math.pow(n, 1.6);
-const LVC = [[50, '#ff4d2e', '#ffb020'], [40, '#ffb020', '#ffd36a'], [30, '#a45bff', '#c79bff'], [20, '#3d8bff', '#8fbcff'], [10, '#3ddc84', '#9ff0c4'], [0, '#4f566b', '#7d8499']];
+const METAL = ['Камень', 'Бронза', 'Серебро', 'Золото', 'Платина', 'Легенда'];
+const METAL_AT = [1, 10, 20, 30, 40, 50];
+const metalIdx = l => l >= 50 ? 5 : l >= 40 ? 4 : l >= 30 ? 3 : l >= 20 ? 2 : l >= 10 ? 1 : 0;
+const MTC = ['#bdb9b1', '#d9a06a', '#eef1f4', '#f6d77f', '#d4f0f6', '#f06a4a'];
+const LVC = [[50, '#7a1414', MTC[5]], [40, '#a3231f', MTC[4]], [30, '#a3231f', MTC[3]], [20, '#c0473a', MTC[2]], [10, '#d9806c', MTC[1]], [0, '#ead1c0', MTC[0]]];
 const lvColor = l => LVC.find(x => l >= x[0]);
-const RARITY = l => l >= 50 ? 'Легендарный' : l >= 40 ? 'Золотой' : l >= 30 ? 'Эпический' : l >= 20 ? 'Редкий' : l >= 10 ? 'Прокачанный' : 'Обычный';
+const RARITY = l => METAL[metalIdx(l)];
+if (LANG != 'ru') { Object.assign(MN, MN_L[LANG]); RANKS.splice(0, 6, ...RANKS_L[LANG]); METAL.splice(0, 6, ...METAL_L[LANG]); Object.assign(PRAYER_NAMES, PN_L[LANG]); document.documentElement.lang = LANG; }
 
 // ---------- утилиты ----------
 const $ = s => document.querySelector(s);
@@ -281,8 +288,8 @@ function trainWin(k) {
 function sugarDest(f, win) {
   const c = +f.c || 0, gi = +f.gi || 0; if (c < 5 || !gi) return null;
   const t = new Date(f.at || Date.now()).getTime();
-  if (win.some(([a, b]) => t >= a && t <= b)) return ['mu2', '💪 в мышцы'];
-  if (gi >= 70) return ['bl', '⚡ в кровь'];
+  if (win.some(([a, b]) => t >= a && t <= b)) return ['mu2', 'в мышцы'];
+  if (gi >= 70) return ['bl', 'в кровь'];
   if (gi >= 55) return ['md', 'средне'];
   return ['sl', 'плавно'];
 }
@@ -312,7 +319,7 @@ function sugarCard() {
   return `<div class="card"><div class="row"><h3 class="sp">Сахар</h3><button class="b s g" style="height:26px;padding:0 8px" data-a="howSugar">как считаем</button></div>
     <div class="row" style="align-items:flex-end"><div class="big" style="font-size:30px" data-cnt="${Math.round(d.su)}">${nf(d.su)}</div><div class="mu sm" style="margin-bottom:6px">из ${d.norm} г${d.train ? ' · день тренировки' : ''}</div></div>
     <div class="bar" style="margin:8px 0"><i style="width:${Math.min(100, pct)}%;background:${pct > 100 ? 'var(--red)' : pct > 70 ? 'var(--gold)' : 'var(--grn)'}"></i></div>
-    <div class="grid2"><div class="stat"><b style="color:#7fe8ad">${nf(d.mus)} г</b><span>💪 в мышцы</span></div><div class="stat"><b style="color:#ff9a9a">${nf(d.blood)} г</b><span>⚡ в кровь</span></div></div>
+    <div class="grid2"><div class="stat"><b style="color:#b9cfae">${nf(d.mus)} г</b><span>в мышцы</span></div><div class="stat"><b style="color:#f0a08f">${nf(d.blood)} г</b><span>в кровь</span></div></div>
     <div class="xs mu" style="margin-top:8px">Гликемическая нагрузка дня: <b style="color:${glL[1]}">${nf(d.gl)} - ${glL[0]}</b></div>
     <div class="hint ${d.blood > d.norm * 0.5 || pct > 100 ? 'dn' : 'up'}" style="margin-top:8px">${esc(tip)}</div></div>`;
 }
@@ -326,9 +333,9 @@ function quests() {
   const tg = targets(); let pd = 0; for (let k = ws; k <= dkey(); k = addDays(k, 1)) if (dayFood(k).t.p >= tg.p * 0.9) pd++;
   const prs = S.works.filter(w => dkey(w.started_at) >= ws).reduce((a, w) => a + (w.summary?.prs?.length || 0), 0);
   return [
-    { i: '🏋️', t: `Проведи ${plan} тренировки`, v: n, max: plan },
-    lag ? { i: '🎯', t: `Подтяни отстающую: ${MN[lag.m]} - 8 подходов`, v: setsLag, max: 8 } : { i: '🎯', t: 'Поставь личный рекорд', v: prs, max: 1 },
-    { i: '🥩', t: 'Белок в норме 4 дня', v: pd, max: 4 }
+    { i: '', t: `Проведи ${plan} тренировки`, v: n, max: plan },
+    lag ? { i: '', t: `Подтяни отстающую: ${MN[lag.m]} - 8 подходов`, v: setsLag, max: 8 } : { i: '', t: 'Поставь личный рекорд', v: prs, max: 1 },
+    { i: '', t: 'Белок в норме 4 дня', v: pd, max: 4 }
   ];
 }
 
@@ -384,7 +391,7 @@ function closeSheet(instant) {
 }
 
 // ---------- навигация ----------
-const TABS = [['hero', 'Герой', IC.hero], ['train', 'Тренировка', IC.dumb], ['food', 'Питание', IC.food], ['prog', 'Прогресс', IC.chart], ['coach', 'Тренер', IC.ai]];
+const TABS = [['hero', t('Герой'), IC.hero], ['train', t('Тренировка'), IC.dumb], ['food', t('Питание'), IC.food], ['prog', t('Прогресс'), IC.chart], ['coach', t('Тренер'), IC.ai]];
 function nav() {
   const n = $('#nav'); n.classList.remove('hide');
   if (!n.querySelector('.pill')) n.innerHTML = `<div><i class="pill"></i>${TABS.map(([k, l, i]) => `<button data-a="tab" data-k="${k}">${i}<span>${l}</span></button>`).join('')}</div>`;
@@ -410,51 +417,140 @@ function render() {
 }
 
 // ---------- ЭКРАН: ГЕРОЙ ----------
+const LAT = { neck: 'Sternocleidomastoideus', chest_up: 'Pectoralis, pars clavicularis', chest: 'Pectoralis major', delt_f: 'Deltoideus anterior', delt_m: 'Deltoideus medius', delt_r: 'Deltoideus posterior', biceps: 'Biceps brachii', triceps: 'Triceps brachii', forearm: 'Flexores antebrachii', abs: 'Rectus abdominis', obliques: 'Obliquus externus', serratus: 'Serratus anterior', traps: 'Trapezius', midback: 'Rhomboidei', lats: 'Latissimus dorsi', lowback: 'Erector spinae', glutes: 'Gluteus maximus', glute_med: 'Gluteus medius', quads: 'Quadriceps femoris', adductors: 'Adductores', hams: 'Biceps femoris', calves: 'Gastrocnemius', tibialis: 'Tibialis anterior' };
+const ATL = l => l >= 40 ? '#7a1414' : l >= 30 ? '#a3231f' : l >= 20 ? '#c0473a' : l >= 10 ? '#d9806c' : '#e6b8a6';
+const REC = r => r < 40 ? '#e0533c' : r < 80 ? '#d9a441' : '#8fae7e';
+const VOLC = v => v <= 0.01 ? '#cfc4b4' : v < 6 ? '#d9b98c' : v < 10 ? '#c99a52' : v <= 20 ? '#8fae7e' : '#e0533c';
 function heroHtml() {
   const hl = heroLevel(), xp = (S.prof?.xp || 0) / 14, a = xpFor(hl), b = xpFor(hl + 1), pct = Math.max(0, Math.min(100, (xp - a) / (b - a) * 100));
   const rk = rankIdx(), { R } = recovery(), ready = MUSCLES.filter(m => !MINOR.has(m) && R[m] >= 85);
+  const tired = MUSCLES.filter(m => R[m] < 40).length;
   const lag = lagging().list.slice(0, 3), tg = targets(), df = dayFood(dkey()).t, q = quests();
-  const legend = S.mode == 'lvl' ? [['#4f566b', '1-9'], ['#3ddc84', '10-19'], ['#3d8bff', '20-29'], ['#a45bff', '30-39'], ['#ffb020', '40-49'], ['#ff4d2e', '50+']]
-    : S.mode == 'rec' ? [['#ff4d4d', 'устала'], ['#ffc107', 'восстанавливается'], ['#3ddc84', 'готова']]
-      : [['#2a2f42', '0'], ['#5a7bd6', '1-5'], ['#3d8bff', '6-9'], ['#3ddc84', '10-20'], ['#ff7a2a', '20+']];
-  return `<div class="stage" id="stage"><div class="ov">
-    <div class="lvb"><div class="lvc" style="--p:${pct}"><b>${hl}</b></div><div><div class="rk">${RANKS[rk]}</div><div class="hd" style="font-size:16px">${esc(S.prof?.nick || 'Герой')}</div><div class="xs mu">${nf(xp)} / ${nf(b)} опыта</div></div></div>
-    <div class="side"><button class="ib" data-a="settings">${IC.gear}</button><button class="ib" data-a="view">${IC.rot}</button><button class="ib" data-a="shareCard">${IC.share}</button></div>
-    <div class="leg">${legend.map(([c, t]) => `<div><i style="background:${c}"></i>${t}</div>`).join('')}</div>
-    <div class="modes chips">${[['lvl', 'Уровень'], ['rec', 'Восстановление'], ['vol', 'Объём недели']].map(([k, l]) => `<button class="chip ${S.mode == k ? 'on' : ''}" data-a="mode" data-k="${k}">${l}</button>`).join('')}</div>
+  const legend = S.mode == 'lvl' ? METAL.map((n, i) => `<div><i class="mt mt${i}"></i>${n}</div>`).join('')
+    : S.mode == 'rec' ? [['#e0533c', t('устала')], ['#d9a441', t('восстанавливается')], ['#8fae7e', t('готова')]].map(([c, x]) => `<div><i style="background:${c}"></i>${x}</div>`).join('')
+      : [['#cfc4b4', '0'], ['#d9b98c', '1-5'], ['#c99a52', '6-9'], ['#8fae7e', '10-20'], ['#e0533c', '20+']].map(([c, x]) => `<div><i style="background:${c}"></i>${x}</div>`).join('');
+  const groups = readyGroups(ready);
+  return `<div class="hhd"><div class="sp"><small>${RANKS[rk]} · ${t(S.side == 'back' ? 'вид сзади' : 'вид спереди')}</small><div class="nm">${esc(S.prof?.nick || 'Герой')}</div></div><span class="mtag mt mt${metalIdx(hl)}">${METAL[metalIdx(hl)]} · ${hl}</span></div>
+  <div class="hxp"><i style="width:${pct}%"></i></div><div class="hxpl"><span>${t('Уровень {n}', { n: hl })}</span><span>${t('{a} / {b} опыта', { a: nf(xp), b: nf(b) })}</span></div>
+  <div class="stage" id="stage"><div class="co hid" id="co"><svg id="coSvg"></svg><div id="coL"></div></div><div class="ov">
+    <div class="side"><button class="ib" data-a="settings" aria-label="Настройки">${IC.gear}</button><button class="ib" data-a="view" aria-label="Повернуть">${IC.rot}</button><button class="ib" data-a="shareCard" aria-label="Поделиться">${IC.share}</button></div>
+    <div class="leg">${legend}</div>
+    <div class="modes seg">${[['lvl', t('Рейтинг')], ['rec', t('Восстановление')], ['vol', t('Объём')]].map(([k, l]) => `<button class="chip ${S.mode == k ? 'on' : ''}" data-a="mode" data-k="${k}">${l}${k == 'rec' && tired && S.mode != 'rec' ? ' <span class="rdot"></span>' : ''}</button>`).join('')}</div>
   </div></div>
-  <div class="xs mu" style="text-align:center;margin-top:-2px">Крути героя пальцем, нажми на мышцу</div>
-  ${S.w ? `<button class="b p w" style="margin-top:12px" data-a="tab" data-k="train">${IC.dumb} Вернуться к тренировке</button>` : `<button class="b p w" style="margin-top:12px" data-a="dayWorkout">${IC.fire} Тренировка дня</button>`}
-  <div class="grid2" style="margin-top:10px">
-    <div class="stat" data-a="tab" data-k="food"><b>${nf(df.kcal)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${nf(tg.kcal)}</span></b><span>ккал сегодня</span><div class="bar gold" style="margin-top:8px"><i style="width:${Math.min(100, df.kcal / tg.kcal * 100)}%"></i></div></div>
-    <div class="stat" data-a="tab" data-k="food"><b>${nf(df.p)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${tg.p} г</span></b><span>белок</span><div class="bar grn" style="margin-top:8px"><i style="width:${Math.min(100, df.p / tg.p * 100)}%"></i></div></div>
+  <div class="today"><div><small>${t(S.w ? 'Тренировка идёт' : 'Сегодня')}</small><b>${S.w ? esc(S.w.name || t('Тренировка')) : groups ? esc(groups) : t('День отдыха')}</b>${!S.w && tired ? `<div class="xs mu" style="margin-top:3px">${t('Устали: {n} {w}. Их не трогаем', { n: tired, w: LANG == 'en' ? (tired == 1 ? 'muscle' : 'muscles') : plural(tired, 'мышца', 'мышцы', 'мышц') })}</div>` : ''}</div>
+    ${S.w ? `<button class="b p" data-a="tab" data-k="train">${t('Вернуться')}</button>` : `<button class="b p" data-a="dayWorkout">${t('Начать')}</button>`}</div>
+  ${namazLine()}
+  <div class="grid2" style="margin-top:6px">
+    <div class="stat" data-a="tab" data-k="food"><b>${nf(df.kcal)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${nf(tg.kcal)}</span></b><span>${t('ккал сегодня')}</span><div class="bar gold" style="margin-top:8px"><i style="width:${Math.min(100, df.kcal / tg.kcal * 100)}%"></i></div></div>
+    <div class="stat" data-a="tab" data-k="food"><b>${nf(df.p)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${tg.p} г</span></b><span>${t('белок')}</span><div class="bar grn" style="margin-top:8px"><i style="width:${Math.min(100, df.p / tg.p * 100)}%"></i></div></div>
   </div>
-  <div class="card"><h3>Готовы к работе</h3>${ready.length ? `<div class="chips" style="flex-wrap:wrap">${ready.map(m => `<button class="chip" data-a="muscle" data-k="${m}">${MN[m]}</button>`).join('')}</div>` : '<div class="mu sm">Все крупные мышцы ещё восстанавливаются. Отдых - тоже прокачка.</div>'}</div>
-  ${lag.length ? `<div class="card"><h3>Отстают</h3>${lag.map(l => `<div class="li" data-a="muscle" data-k="${l.m}"><span class="dot" style="background:var(--org)"></span><div class="sp"><b>${MN[l.m]}</b><div class="xs mu">${esc(l.why)}</div></div>${IC.fwd}</div>`).join('')}</div>` : ''}
-  <div class="card"><div class="row"><h3 class="sp">Квесты недели</h3><span class="tag">до воскресенья</span></div>${q.map(x => `<div class="quest"><div class="qi">${x.i}</div><div class="sp"><div class="sm" style="font-weight:700">${esc(x.t)}</div><div class="bar ${x.v >= x.max ? 'grn' : 'gold'}" style="margin-top:6px"><i style="width:${Math.min(100, x.v / x.max * 100)}%"></i></div></div><b class="sm">${Math.min(x.v, x.max)}/${x.max}</b></div>`).join('')}</div>`;
+  ${seasonCard()}
+  <div class="card"><h3>${t('Готовы к работе')}</h3>${ready.length ? `<div class="chips" style="flex-wrap:wrap">${ready.map(m => `<button class="chip" data-a="muscle" data-k="${m}">${MN[m]}</button>`).join('')}</div>` : `<div class="mu sm">${t('Все крупные мышцы ещё восстанавливаются. Отдых - тоже прокачка.')}</div>`}</div>
+  ${lag.length ? `<div class="card"><h3>${t('Отстают')}</h3>${lag.map(l => `<div class="li" data-a="muscle" data-k="${l.m}"><span class="dot" style="background:var(--amb)"></span><div class="sp"><b>${MN[l.m]}</b><div class="xs mu">${esc(l.why)}</div></div>${IC.fwd}</div>`).join('')}</div>` : ''}
+  <div class="card"><div class="row"><h3 class="sp">${t('Квесты недели')}</h3><span class="tag">${t('до воскресенья')}</span></div>${q.map((x, i) => `<div class="quest"><div class="qi">${['I', 'II', 'III'][i] || i + 1}</div><div class="sp"><div class="sm" style="font-weight:700">${esc(x.t)}</div><div class="bar ${x.v >= x.max ? 'grn' : 'gold'}" style="margin-top:6px"><i style="width:${Math.min(100, x.v / x.max * 100)}%"></i></div></div><b class="sm">${Math.min(x.v, x.max)}/${x.max}</b></div>`).join('')}</div>`;
+}
+const plural = (n, a, b, c) => { n = Math.abs(n) % 100; const d = n % 10; return n > 10 && n < 20 ? c : d == 1 ? a : d >= 2 && d <= 4 ? b : c; };
+function readyGroups(ready) {
+  const G = [[t('Грудь'), ['chest', 'chest_up']], [t('Спина'), ['lats', 'midback', 'traps']], [t('Ноги'), ['quads', 'hams', 'glutes']], [t('Плечи'), ['delt_m', 'delt_r', 'delt_f']], [t('Руки'), ['biceps', 'triceps']]];
+  const ok = G.filter(([, ms]) => ms.filter(m => ready.includes(m)).length >= Math.ceil(ms.length / 2)).map(x => x[0]);
+  return ok.slice(0, 2).map((x, i) => i && LANG != 'en' ? x.toLowerCase() : x).join(t(' и '));
 }
 function paintMap() {
-  const map = {}, lv = levels();
-  if (S.mode == 'lvl') for (const m of MUSCLES) { const c = lvColor(lv[m]); map[m] = { color: c[1], glowColor: c[2], glow: lv[m] >= 50 ? 1 : lv[m] >= 40 ? 0.55 : lv[m] >= 30 ? 0.25 : 0, emit: 0.14, wave: lv[m] >= 30 ? (lv[m] >= 50 ? 1 : 0.5) : 0 }; }
-  else if (S.mode == 'rec') {
-    const { R } = recovery();
-    for (const m of MUSCLES) {
-      const r = R[m] / 100, c = r < 0.5 ? mix('#ff4d4d', '#ffc107', r * 2) : mix('#ffc107', '#3ddc84', (r - 0.5) * 2);
-      // красные бьются как сердце, жёлтые переливаются волной, зелёные спокойно дышат
-      map[m] = r < 0.4 ? { color: c, emit: 0.22, glowColor: '#ff3b3b', pulse: { f: 1.15, a: 2.2, g: 0.9, beat: true } }
-        : r < 0.8 ? { color: c, emit: 0.2, glowColor: '#ffc107', pulse: { f: 0.45, a: 1.1, g: 0.35 }, wave: 1 }
-          : { color: c, emit: 0.18, glowColor: '#3ddc84', pulse: { f: 0.22, a: 0.8, g: 0.22 } };
-    }
+  const map = {}, lv = levels(), { R } = recovery();
+  const tiredPulse = { f: 1.1, a: 1.6, g: 0.7, beat: true };
+  if (S.mode == 'lvl') for (const m of MUSCLES) {
+    map[m] = { color: ATL(lv[m]), emit: 0.04, glowColor: '#e0533c', glow: 0 };
+    if (R[m] < 40) map[m].pulse = tiredPulse; // уставшие видны и в рейтинге
   }
-  else { const wk = weekly(); for (const m of MUSCLES) { const v = wk[m]; map[m] = { color: v <= 0.01 ? '#2a2f42' : v < 6 ? '#5a7bd6' : v < 10 ? '#3d8bff' : v <= 20 ? '#3ddc84' : '#ff7a2a', emit: 0.16, glowColor: v > 20 ? '#ff7a2a' : '#3ddc84', pulse: v > 20 ? { f: 0.9, a: 1.4, g: 0.6 } : v >= 10 ? { f: 0.3, a: 0.6, g: 0.15 } : null }; } }
+  else if (S.mode == 'rec') for (const m of MUSCLES) {
+    const r = R[m] / 100, c = r < 0.5 ? mix('#e0533c', '#d9a441', r * 2) : mix('#d9a441', '#8fae7e', (r - 0.5) * 2);
+    map[m] = r < 0.4 ? { color: c, emit: 0.22, glowColor: '#e0533c', pulse: { f: 1.15, a: 2.2, g: 0.9, beat: true } } : { color: c, emit: 0.06 };
+  }
+  else { const wk = weekly(); for (const m of MUSCLES) { map[m] = { color: VOLC(wk[m]), emit: 0.05 }; if (R[m] < 40) map[m].pulse = tiredPulse, map[m].glowColor = '#e0533c'; } }
   return map;
 }
 function mix(a, b, k) { const pa = parseInt(a.slice(1), 16), pb = parseInt(b.slice(1), 16); const c = i => Math.round(((pa >> i) & 255) * (1 - k) + ((pb >> i) & 255) * k); return '#' + ((c(16) << 16) | (c(8) << 8) | c(0)).toString(16).padStart(6, '0'); }
+// подписи-выноски, как в анатомическом атласе: следуют за мышцами при вращении
+const CO = { pick: [], at: 0, mode: null };
+function coData(m) {
+  const { R } = recovery(), lv = levels()[m] || 1;
+  if (S.mode == 'rec') return { n: R[m], cls: 'rc', bg: REC(R[m]), sub: t(R[m] < 40 ? 'устала' : R[m] < 80 ? 'восстанавливается' : 'готова') };
+  if (S.mode == 'vol') { const v = weekly()[m]; return { n: nf(v, 0), cls: 'vo', sub: t('подх. за неделю') }; }
+  return { n: lv, cls: 'mt mt' + metalIdx(lv), sub: LAT[m], tired: R[m] < 40 };
+}
+function coFrame(list) {
+  const box = $('#coL'), svg = $('#coSvg'), st = $('#stage'); if (!box || !st) return;
+  const W = st.clientWidth, H = st.clientHeight, now = Date.now();
+  const BK = new Set(['glutes', 'hams', 'lowback', 'lats', 'midback', 'traps', 'delt_r', 'triceps']), FR = new Set(['chest', 'chest_up', 'abs', 'quads', 'biceps', 'delt_f', 'obliques']);
+  const vis = list.filter(p => p.f > 0.3 && !['neck', 'serratus', 'tibialis', 'glute_med', 'adductors'].includes(p.m) && !(S.side == 'back' ? FR : BK).has(p.m));
+  if (now - CO.at > 900 || CO.mode != S.mode || CO.pick.some(m => !vis.find(p => p.m == m))) {
+    const { R } = recovery(), lv = levels(), wk = weekly();
+    const score = S.mode == 'rec' ? m => -R[m] : S.mode == 'vol' ? m => wk[m] : m => lv[m];
+    CO.pick = vis.map(p => p.m).sort((x, y) => score(y) - score(x)).slice(0, 6); CO.at = now; CO.mode = S.mode;
+  }
+  const pts = CO.pick.map(m => vis.find(p => p.m == m)).filter(Boolean);
+  const cx = W / 2, L = [], Rr = [], TH = 0.3;
+  // у парных мышц берём ту сторону, что ближе к своей колонке, чтобы линии не пересекали тело
+  for (const p of pts) {
+    const c = [p, p.alt].filter(q => q && q.f > TH);
+    const l = c.find(q => q.x < cx), r = c.find(q => q.x >= cx);
+    const goL = l && (!r || L.length <= Rr.length) && L.length < 3;
+    const q = goL ? l : (r && Rr.length < 3) ? r : l || r; if (!q) continue;
+    (q.x < cx && L.length < 3 ? L : Rr.length < 3 ? Rr : L).push({ m: p.m, x: q.x, y: q.y });
+  }
+  // справа сверху кнопки, поэтому правая колонка начинается ниже
+  const lay = (col, top) => { col.sort((a, b) => a.y - b.y); let y = top; for (const p of col) { p.ly = Math.max(y, Math.min(H - 104, p.y)); y = p.ly + 52; } for (let i = col.length - 1; i >= 0; i--) { const lim = i == col.length - 1 ? H - 104 : col[i + 1].ly - 52; if (col[i].ly > lim) col[i].ly = lim; } };
+  lay(L, 34); lay(Rr, 76);
+  const lw = Math.min(140, W * 0.33);
+  let html = '', path = '', i = 0;
+  for (const [col, side] of [[L, 'l'], [Rr, 'r']]) for (const p of col) {
+    const d = coData(p.m), lx = side == 'l' ? 10 : W - 10 - lw, ex = side == 'l' ? lx + lw + 4 : lx - 4;
+    html += `<div class="cl ${side == 'r' ? 'r' : ''}" data-a="muscle" data-k="${p.m}" style="left:${lx}px;top:${p.ly - 17}px;width:${lw}px;animation-delay:${i++ * 45}ms"><span class="n ${d.cls}" ${d.bg ? `style="background:${d.bg}"` : ''}>${d.n}</span><span class="tx"><b>${MN[p.m]}${d.tired ? ' <span class="rdot"></span>' : ''}</b><i>${esc(d.sub)}</i></span></div>`;
+    const mx = side == 'l' ? Math.min(p.x - 14, ex + 18) : Math.max(p.x + 14, ex - 18);
+    path += `<path d="M${ex.toFixed(1)},${p.ly.toFixed(1)}L${mx.toFixed(1)},${p.ly.toFixed(1)}L${p.x.toFixed(1)},${p.y.toFixed(1)}"/><circle cx="${p.x.toFixed(1)}" cy="${p.y.toFixed(1)}" r="2.4"/>`;
+  }
+  if (box.dataset.h != html) { box.innerHTML = html; box.dataset.h = html; }
+  svg.innerHTML = path;
+}
+// подписи не бегают за моделью: пока её крутят, они плавно гаснут, а когда модель остановилась
+// спереди или сзади - раскладываются заново и проявляются
+const CT = { still: 0, shown: false, last: 0, near: 'front' };
+function coTick(list, info) {
+  const co = $('#co'); if (!co) return;
+  const now = performance.now(), a = Math.abs(info.az), near = a < 0.42 ? 'front' : a > Math.PI - 0.42 ? 'back' : null;
+  S.side = a < Math.PI / 2 ? 'front' : 'back';
+  if (near != CT.near) {
+    CT.near = near;
+    const h = $('.hhd small'); if (h) h.textContent = `${RANKS[rankIdx()]} · ${t(near == 'back' ? 'вид сзади' : near ? 'вид спереди' : 'вид сбоку')}`;
+  }
+  if (info.moving) { CT.still = 0; if (CT.shown) { CT.shown = false; co.classList.add('hid'); } return; }
+  if (!CT.still) CT.still = now;
+  if (!CT.shown && now - CT.still > 260) { CO.at = 0; coFrame(list); CT.shown = true; CT.last = now; co.classList.remove('hid'); return; }
+  if (CT.shown && (CO.mode != S.mode || now - CT.last > 1000)) { CT.last = now; coFrame(list); }
+}
+// нажатие на мышцу: рядом с пальцем всплывает её уровень
+function tapBadge(m, pt) {
+  const st = $('#stage'); if (!st) return; $('#tapb')?.remove(); clearTimeout(CT.tb);
+  if (!m) { S.body3d?.select(null); return; }
+  const lv = levels()[m] || 1, mi = metalIdx(lv), { R } = recovery(), W = st.clientWidth;
+  const el = document.createElement('div'); el.id = 'tapb'; el.className = 'tapb'; el.dataset.a = 'muscle'; el.dataset.k = m;
+  el.innerHTML = `<span class="n mt mt${mi}">${lv}</span><span class="tx"><b>${MN[m]}</b><i>${METAL[mi]} · ${t('силы')} ${R[m]}%</i></span><span class="go">›</span>`;
+  const x = Math.max(10, Math.min(W - 210, pt.x - 100)), y = Math.max(8, pt.y - 74);
+  el.style.left = x + 'px'; el.style.top = y + 'px'; st.appendChild(el);
+  S.body3d?.flash(m);
+  CT.tb = setTimeout(() => { el.classList.add('out'); setTimeout(() => { el.remove(); if (S.body3d) S.body3d.select(null); }, 260); }, 3200);
+}
 function mountBody() {
   const el = $('#stage'); if (!el) return;
   try {
     if (S.body3d) S.body3d.dispose();
-    S.body3d = createBody(el, { onPick: m => m && openMuscle(m) });
+    CO.at = 0; CT.shown = false; CT.still = 0; CT.near = S.side || 'front';
+    S.body3d = createBody(el, {
+      style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c, autoRotate: false, noIntro: !!S.seenIntro, dist: 4.7, ty: 0.93,
+      onPick: (m, pt) => tapBadge(m, pt),
+      onFrame: (l, info) => coTick(l, info)
+    });
+    S.seenIntro = true;
     S.body3d.paint(paintMap());
     if (S.flashAfter) { const list = S.flashAfter; S.flashAfter = null; list.forEach((m, i) => setTimeout(() => S.body3d?.flash(m), 300 + i * 250)); }
   } catch (e) { el.innerHTML = `<div class="empty">3D не запустилось на этом устройстве: ${esc(e.message)}</div>`; }
@@ -462,7 +558,7 @@ function mountBody() {
 function openMuscle(m) {
   S.body3d?.select(m);
   const st = S.stats[m] || { xp: 0, level: 1 }, lv = st.level || 1, a = xpFor(lv), b = xpFor(lv + 1), pct = Math.max(0, Math.min(100, (st.xp - a) / (b - a) * 100));
-  const { R, last } = recovery(), wk = weekly()[m], c = lvColor(lv);
+  const { R, last } = recovery(), wk = weekly()[m], mi = metalIdx(lv);
   const best = EXL.filter(e => (e.m[m] || 0) >= 1).sort((x, y) => (S.recs[y.id] ? 1 : 0) - (S.recs[x.id] ? 1 : 0)).slice(0, 6);
   const myRecs = Object.values(S.recs).filter(r => (EX[r.ex]?.m?.[m] || 0) >= 1).sort((x, y) => y.e1rm - x.e1rm).slice(0, 3);
   let tip;
@@ -470,13 +566,14 @@ function openMuscle(m) {
   else if (!MINOR.has(m) && wk < 6) tip = `За неделю всего ${nf(wk, 1)} подх. Для роста нужно 10-20. Добавь 2-3 упражнения ниже.`;
   else if (wk > 20) tip = `${nf(wk, 1)} подходов за неделю - это много. Больше не всегда лучше: следи за восстановлением.`;
   else tip = 'Объём в норме. Повышай рабочий вес, когда добиваешь верх диапазона повторов.';
-  sheet(`<div class="row"><h2 class="sp">${MN[m]}</h2><span class="tag" style="background:${c[1]}22;color:${c[2]}">${RARITY(lv)}</span></div>
-    <div class="row" style="margin:12px 0 6px"><div class="big">${lv}</div><div class="sp"><div class="xs mu">уровень · ${nf(st.xp)} / ${nf(b)} опыта</div><div class="bar" style="margin-top:6px"><i style="width:${pct}%;background:${c[1]}"></i></div></div></div>
-    <div class="grid2"><div class="stat"><b>${R[m]}%</b><span>восстановление</span></div><div class="stat"><b>${nf(wk, 1)}</b><span>подходов за 7 дней</span></div></div>
+  const nxt = METAL_AT[mi + 1];
+  sheet(`<div class="mc"><div class="bd mt mt${mi}"><div><b>${lv}</b><small>${METAL[mi].toUpperCase()}</small></div></div><div class="sp"><h2>${MN[m]}</h2><div class="lat">${LAT[m] || ''}</div>
+      <div class="bar" style="margin-top:10px"><i style="width:${pct}%"></i></div><div class="xs mu" style="margin-top:5px">${nf(st.xp)} / ${nf(b)} опыта${nxt ? ` · ${METAL[mi + 1].toLowerCase()} с ${nxt} ур.` : ''}</div></div></div>
+    <div class="grid2"><div class="stat"><b style="color:${REC(R[m])}">${R[m]}%</b><span>восстановление</span></div><div class="stat"><b>${nf(wk, 1)}</b><span>подходов за 7 дней</span></div></div>
     <div class="hint" style="margin-top:10px">${esc(tip)}</div>
     <div class="xs mu" style="margin-top:6px">${last[m] ? 'Последний раз качал ' + ago(last[m]) : 'Ещё не качал в последние дни'}</div>
     ${myRecs.length ? `<h3 style="margin-top:14px">Твои рекорды</h3>${myRecs.map(r => `<div class="li"><div class="sp">${esc(exName(r.ex))}</div><b>${nf(r.w, 1)}×${r.reps}</b><span class="xs mu">≈${nf(r.e1rm)} кг</span></div>`).join('')}` : ''}
-    <h3 style="margin-top:14px">Лучшие упражнения</h3>${best.map(e => `<div class="li"><button class="ib" style="width:34px;height:34px;flex:none" data-a="exInfo" data-k="${e.id}">ⓘ</button><div class="sp">${esc(e.ru)}</div>${S.w ? `<button class="b s" data-a="addEx" data-k="${e.id}">${IC.plus}</button>` : ''}</div>`).join('')}`,
+    <h3 style="margin-top:14px">Лучшие упражнения</h3>${best.map(e => `<div class="li"><button class="ib" style="width:34px;height:34px;flex:none;font:italic 600 16px var(--serif)" data-a="exInfo" data-k="${e.id}">i</button><div class="sp">${esc(e.ru)}</div>${S.w ? `<button class="b s" data-a="addEx" data-k="${e.id}">${IC.plus}</button>` : ''}</div>`).join('')}`,
     () => S.body3d?.select(null));
 }
 
@@ -484,27 +581,27 @@ function openMuscle(m) {
 function trainHtml() {
   if (S.w) return activeHtml();
   const hist = S.works.slice(0, 25);
-  return `<div class="top"><h1>Тренировка</h1></div>
+  return `<div class="top"><h1>${t('Тренировка')}</h1></div>
   ${logHtml()}${chatBar()}
-  <button class="b p w" data-a="dayWorkout">${IC.fire} Тренировка дня</button>
-  <div class="grid2" style="margin-top:10px"><button class="b" data-a="startEmpty">${IC.plus} Пустая</button><button class="b" data-a="textWorkout">Текстом</button></div>
-  <div class="card"><div class="row"><h3 class="sp">Мои программы</h3><button class="b s" data-a="newProg">${IC.plus}</button></div>
+  <button class="b p w" data-a="dayWorkout">${IC.fire} ${t('Тренировка дня')}</button>
+  <div class="grid2" style="margin-top:10px"><button class="b" data-a="startEmpty">${IC.plus} ${t('Пустая')}</button><button class="b" data-a="textWorkout">${t('Текстом')}</button></div>
+  <div class="card"><div class="row"><h3 class="sp">${t('Мои программы')}</h3><button class="b s" data-a="newProg">${IC.plus}</button></div>
     ${S.progs.length ? S.progs.map(p => `<div style="margin-top:10px"><div class="row"><b class="sp">${esc(p.name)}</b><button class="b s g" data-a="editProg" data-k="${p.id}">Изменить</button></div><div class="chips" style="margin-top:6px">${p.days.map((d, i) => `<button class="chip" data-a="startDay" data-k="${p.id}" data-i="${i}">▶ ${esc(d.name)}</button>`).join('')}</div></div>`).join('')
-      : `<div class="mu sm" style="margin-bottom:8px">Выбери шаблон или собери свою программу с рабочими весами.</div>${TPL.map((t, i) => `<button class="opt" data-a="useTpl" data-k="${i}"><span class="e">📋</span><span class="sp"><b>${t.name}</b><div class="xs mu">${t.days.map(d => d.name).join(' · ')}</div></span>${IC.fwd}</button>`).join('')}`}
+      : `<div class="mu sm" style="margin-bottom:8px">Выбери шаблон или собери свою программу с рабочими весами.</div>${TPL.map((t, i) => `<button class="opt" data-a="useTpl" data-k="${i}"><span class="e">${["I","II","III","IV","V"][i] || i + 1}</span><span class="sp"><b>${t.name}</b><div class="xs mu">${t.days.map(d => d.name).join(' · ')}</div></span>${IC.fwd}</button>`).join('')}`}
   </div>
-  <div class="card"><h3>История</h3>${hist.length ? hist.map(w => `<div class="li" data-a="openWork" data-k="${w.id}"><div class="sp"><b>${esc(w.name || 'Тренировка')}</b><div class="xs mu">${fdate(w.started_at)} · ${S.sets.filter(s => s.workout_id == w.id && s.kind != 'warm').length || ''} подх.</div></div><span class="tag" style="color:var(--gold)">+${nf(w.xp)} XP</span></div>`).join('') : '<div class="empty">Пока пусто. Первая тренировка - первый уровень.</div>'}</div>`;
+  <div class="card"><h3>${t('История')}</h3>${hist.length ? hist.map(w => `<div class="li" data-a="openWork" data-k="${w.id}"><div class="sp"><b>${esc(w.name || 'Тренировка')}</b><div class="xs mu">${fdate(w.started_at)} · ${S.sets.filter(s => s.workout_id == w.id && s.kind != 'warm').length || ''} подх.</div></div><span class="tag" style="color:var(--gold)">+${nf(w.xp)} XP</span></div>`).join('') : '<div class="empty">Пока пусто. Первая тренировка - первый уровень.</div>'}</div>`;
 }
 function chatBar() {
-  return `<div class="wbar"><div class="row"><input class="in" id="wq" autocomplete="off" enterkeyhint="send" placeholder="${S.w ? 'Что сделал? «жим 80 на 8 три подхода»' : 'Напиши упражнение - тренировка начнётся'}" data-k13="wSend"><button class="b v" style="width:52px;padding:0;flex:none" data-a="wSend">➤</button></div></div>`;
+  return `<div class="wbar"><div class="row"><input class="in" id="wq" autocomplete="off" enterkeyhint="send" placeholder="${S.w ? 'Что сделал? «жим 80 на 8 три подхода»' : 'Напиши упражнение - тренировка начнётся'}" data-k13="wSend"><button class="b v" style="width:52px;padding:0;flex:none" data-a="wSend">→</button></div></div>`;
 }
 function logHtml() {
-  const L = (S.w?.log || []).slice(-3); if (!L.length) return `<div class="hint">💬 Пиши как в чате: «жим 80 на 8 три подхода», «присед 100 5х5», «подтягивания 10 8 7». Следующий подход того же упражнения - просто «85 на 6».</div>`;
+  const L = (S.w?.log || []).slice(-3); if (!L.length) return `<div class="hint">Пиши как в чате: «жим 80 на 8 три подхода», «присед 100 5х5», «подтягивания 10 8 7». Следующий подход того же упражнения - просто «85 на 6».</div>`;
   return `<div class="card" style="padding:10px 12px"><div class="chat">${L.map((m, i) => `<div class="msg u" style="font-size:14px">${esc(m.q)}</div><div class="msg a" style="font-size:13.5px">${esc(m.a)}${m.err && i == L.length - 1 && S.wPending?.sets?.length ? `<div class="chips" style="margin-top:8px;flex-wrap:wrap">${(m.sug || []).map(id => `<button class="chip" data-a="wSug" data-k="${id}">${esc(exName(id))}</button>`).join('')}<button class="chip" data-a="wPick">📋 Выбрать из списка</button></div>` : ''}${i == L.length - 1 && m.undo ? `<div style="margin-top:6px"><button class="b s g" style="height:28px;padding:0 8px" data-a="wUndo">↩ отменить</button></div>` : ''}</div>`).join('')}</div></div>`;
 }
 function activeHtml() {
   const w = S.w, min = Math.floor((Date.now() - new Date(w.started_at)) / 6e4);
   return `<div class="top"><div class="sp"><h1>${esc(w.name || 'Тренировка')}</h1><div class="xs mu" id="wtime">${min} мин · ${w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0)} подходов</div></div><button class="ib" data-a="cancelW">${IC.x}</button></div>
-  ${logHtml()}
+  ${namazBanner()}${logHtml()}
   ${w.items.map((it, i) => exCard(it, i)).join('')}
   <div class="grid2"><button class="b" data-a="pickEx">${IC.plus} Упражнение</button><button class="b" data-a="textWorkout">Текстом / голосом</button></div>
   <button class="b p w" style="margin-top:12px" data-a="finishW">${IC.check} Завершить тренировку</button>${chatBar()}`;
@@ -559,27 +656,27 @@ function dayPlan() {
 // ---------- ЭКРАН: ПИТАНИЕ ----------
 function ring(v, max, col, size = 118, sw = 11) {
   const r = (size - sw) / 2, c = 2 * Math.PI * r, k = Math.min(1, v / Math.max(1, max));
-  return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#22273a" stroke-width="${sw}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${v > max * 1.1 ? '#ff4d4d' : col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c * k} ${c}"/></svg>`;
+  return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#2a2521" stroke-width="${sw}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${v > max * 1.1 ? '#e0533c' : col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c * k} ${c}"/></svg>`;
 }
 function foodHtml() {
-  const tg = targets(), { L, t } = dayFood(), today = S.fdate == dkey(), win = trainWin(S.fdate);
-  const left = { kcal: tg.kcal - t.kcal, p: tg.p - t.p };
+  const tg = targets(), { L, t: tt } = dayFood(), today = S.fdate == dkey(), win = trainWin(S.fdate);
+  const left = { kcal: tg.kcal - tt.kcal, p: tg.p - tt.p };
   const hr = new Date().getHours();
-  const dname = today ? 'Сегодня' : S.fdate == addDays(dkey(), -1) ? 'Вчера' : fdate(S.fdate);
+  const dname = today ? t('Сегодня') : S.fdate == addDays(dkey(), -1) ? t('Вчера') : fdate(S.fdate);
   let eat = '';
   if (today && hr >= 14 && (left.p > 20 || left.kcal > 350)) eat = eatHint(left);
-  else if (today && t.kcal > tg.kcal * 1.1) eat = `<div class="hint dn">Перебор на ${nf(t.kcal - tg.kcal)} ккал. Ничего страшного: завтра держи норму, не голодай.</div>`;
+  else if (today && tt.kcal > tg.kcal * 1.1) eat = `<div class="hint dn">Перебор на ${nf(tt.kcal - tg.kcal)} ккал. Ничего страшного: завтра держи норму, не голодай.</div>`;
   const rm = P().ramadan;
   return `<div class="top"><button class="ib" data-a="fday" data-d="-1">${IC.back}</button><h1 style="text-align:center">${dname}</h1><button class="ib" data-a="fday" data-d="1" ${today ? 'disabled style="opacity:.3"' : ''}>${IC.fwd}</button></div>
-  <div class="card"><div class="rings"><div class="ring">${ring(t.kcal, tg.kcal, '#ffb020')}<div class="c"><div><b data-cnt="${Math.max(0, Math.round(left.kcal))}">${nf(Math.max(0, left.kcal))}</b><span class="xs mu">${left.kcal >= 0 ? 'осталось ккал' : 'перебор'}</span></div></div></div>
-    <div class="macro">${[['Белок', t.p, tg.p, '#3ddc84'], ['Жиры', t.f, tg.f, '#ffb020'], ['Углеводы', t.c, tg.c, '#3d8bff']].map(([n, v, m, c]) => `<div><div class="row"><span class="sp">${n}</span><span class="xs mu">${nf(v)} / ${m} г</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, v / m * 100)}%;background:${c}"></i></div></div>`).join('')}</div></div>
+  <div class="card"><div class="rings"><div class="ring">${ring(tt.kcal, tg.kcal, '#d6c3a0')}<div class="c"><div><b data-cnt="${Math.max(0, Math.round(left.kcal))}">${nf(Math.max(0, left.kcal))}</b><span class="xs mu">${t(left.kcal >= 0 ? 'осталось ккал' : 'перебор')}</span></div></div></div>
+    <div class="macro">${[[t('Белок'), tt.p, tg.p, '#8fae7e'], [t('Жиры'), tt.f, tg.f, '#d6c3a0'], [t('Углеводы'), tt.c, tg.c, '#cfc6b8']].map(([n, v, m, c]) => `<div><div class="row"><span class="sp">${n}</span><span class="xs mu">${nf(v)} / ${m} г</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, v / m * 100)}%;background:${c}"></i></div></div>`).join('')}</div></div>
     <div class="xs mu" style="margin-top:10px">Норма ${nf(tg.kcal)} ккал · ${tg.src == 'real' ? 'по твоим реальным данным веса и еды' : 'по формуле, через 2-3 недели подстрою под тебя'} <button class="b s g" style="height:24px;padding:0 6px" data-a="howCalc">как считаем</button></div>
-    ${rm ? `<div class="hint" style="margin-top:8px">Режим Рамадана: сухур ≈ ${nf(tg.kcal * 0.4)} ккал (белок ${Math.round(tg.p * 0.4)} г), ифтар и вечер ≈ ${nf(tg.kcal * 0.6)} ккал. Тренировку лучше за час до ифтара или через 1-2 часа после.</div>` : ''}
+    ${rm ? `<div class="hint" style="margin-top:8px">${today ? `Сухур до ${hm(ptDay().fajr)}, ифтар в ${hm(ptDay().maghrib)}. ` : ''}Режим Рамадана: сухур ≈ ${nf(tg.kcal * 0.4)} ккал (белок ${Math.round(tg.p * 0.4)} г), ифтар и вечер ≈ ${nf(tg.kcal * 0.6)} ккал. Тренировку лучше за час до ифтара или через 1-2 часа после.</div>` : ''}
     ${eat}</div>
   ${sugarCard()}
-  ${MEALS.map(([k, n]) => { const it = L.filter(f => f.meal == k), s = it.reduce((a, f) => a + +f.kcal, 0); return `<div class="meal"><h3>${n}</h3><span class="xs mu" style="margin-right:10px">${s ? nf(s) + ' ккал' : ''}</span><button class="b s" data-a="addFood" data-k="${k}">${IC.plus}</button></div>
+  ${mealsList().map(([k, n]) => { const it = L.filter(f => f.meal == k), s = it.reduce((a, f) => a + +f.kcal, 0); return `<div class="meal"><h3>${n}</h3><span class="xs mu" style="margin-right:10px">${s ? nf(s) + ' ккал' : ''}</span><button class="b s" data-a="addFood" data-k="${k}">${IC.plus}</button></div>
     <div>${it.map(f => { const sg = sugarDest(f, win); return `<div class="fi"><div class="sp"><div>${esc(f.name)}${sg ? `<span class="sug ${sg[0]}">${sg[1]}</span>` : ''}</div><div class="xs mu"><span data-a="fTime" data-k="${f.id}" style="color:var(--blu);font-weight:700">${new Date(f.at || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span> · ${nf(f.g)} г · Б ${nf(f.p)} · Ж ${nf(f.f)} · У ${nf(f.c)}${+f.s ? ` · сахар ${nf(f.s, 1)}` : ''}${+f.gi ? ` · ГИ ${nf(f.gi)}` : ''}</div></div><span class="k">${nf(f.kcal)}</span><button class="ib" style="width:30px;height:30px;background:none;border:0" data-a="delFood" data-k="${f.id}">${IC.x}</button></div>`; }).join('')}</div>`; }).join('')}
-  <div class="grid2" style="margin-top:14px"><button class="b v" data-a="addFood" data-k="${hr < 11 ? 'br' : hr < 16 ? 'lu' : hr < 21 ? 'di' : 'sn'}" data-t="photo">${IC.cam} Фото еды</button><button class="b" data-a="addFood" data-k="${hr < 11 ? 'br' : hr < 16 ? 'lu' : hr < 21 ? 'di' : 'sn'}" data-t="text">Описать словами</button></div>`;
+  <div class="grid2" style="margin-top:14px"><button class="b v" data-a="addFood" data-k="${hr < 11 ? 'br' : hr < 16 ? 'lu' : hr < 21 ? 'di' : 'sn'}" data-t="photo">${IC.cam} ${t('Фото еды')}</button><button class="b" data-a="addFood" data-k="${hr < 11 ? 'br' : hr < 16 ? 'lu' : hr < 21 ? 'di' : 'sn'}" data-t="text">${t('Описать словами')}</button></div>`;
 }
 function eatHint(left) {
   const pf = ['cottage_cheese_5', 'chicken_breast_boiled', 'eggs_boiled', 'whey_protein', 'kefir_1', 'beef_boiled', 'tuna_canned', 'greek_yogurt'].map(id => FOODS.find(f => f.id == id)).filter(Boolean);
@@ -595,9 +692,9 @@ function lineChart(pts, opt = {}) {
   const W = 340, H = 150, pad = 26, xs = pts.map((p, i) => i), ys = pts.flatMap(p => [p.y, p.t].filter(v => v != null));
   let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
   const X = i => pad + (W - pad - 6) * i / (pts.length - 1), Y = v => H - 18 - (H - 30) * (v - lo) / (hi - lo);
-  const dots = pts.map((p, i) => p.y != null ? `<circle cx="${X(i)}" cy="${Y(p.y)}" r="2.6" fill="${opt.c || '#8fbcff'}"/>` : '').join('');
-  const tl = pts.some(p => p.t != null) ? `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(i)},${Y(p.t)}`).join('')}" fill="none" stroke="#ffb020" stroke-width="2.5" stroke-linecap="round"/>` : `<path d="${pts.filter(p => p.y != null).map((p, i) => `${i ? 'L' : 'M'}${X(pts.indexOf(p))},${Y(p.y)}`).join('')}" fill="none" stroke="${opt.c || '#8fbcff'}" stroke-width="2.2"/>`;
-  return `<svg class="svgc" viewBox="0 0 ${W} ${H}"><text x="0" y="${Y(hi) + 4}" fill="#8c93ad" font-size="10">${nf(hi, 1)}</text><text x="0" y="${Y(lo) + 4}" fill="#8c93ad" font-size="10">${nf(lo, 1)}</text><line x1="${pad}" x2="${W}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="#262c42"/>${tl}${dots}<text x="${pad}" y="${H - 2}" fill="#8c93ad" font-size="10">${fdate(pts[0].d)}</text><text x="${W}" y="${H - 2}" fill="#8c93ad" font-size="10" text-anchor="end">${fdate(pts[pts.length - 1].d)}</text></svg>`;
+  const dots = pts.map((p, i) => p.y != null ? `<circle cx="${X(i)}" cy="${Y(p.y)}" r="2.6" fill="${opt.c || '#cfc6b8'}"/>` : '').join('');
+  const tl = pts.some(p => p.t != null) ? `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(i)},${Y(p.t)}`).join('')}" fill="none" stroke="#d6c3a0" stroke-width="2.5" stroke-linecap="round"/>` : `<path d="${pts.filter(p => p.y != null).map((p, i) => `${i ? 'L' : 'M'}${X(pts.indexOf(p))},${Y(p.y)}`).join('')}" fill="none" stroke="${opt.c || '#cfc6b8'}" stroke-width="2.2"/>`;
+  return `<svg class="svgc" viewBox="0 0 ${W} ${H}"><text x="0" y="${Y(hi) + 4}" fill="#9b8f80" font-size="10">${nf(hi, 1)}</text><text x="0" y="${Y(lo) + 4}" fill="#9b8f80" font-size="10">${nf(lo, 1)}</text><line x1="${pad}" x2="${W}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="#2a2521"/>${tl}${dots}<text x="${pad}" y="${H - 2}" fill="#9b8f80" font-size="10">${fdate(pts[0].d)}</text><text x="${W}" y="${H - 2}" fill="#9b8f80" font-size="10" text-anchor="end">${fdate(pts[pts.length - 1].d)}</text></svg>`;
 }
 function progHtml() {
   const tr = trend().slice(-60), fc = forecast(), tw = +P().tw, last = S.body.filter(b => b.weight).slice(-1)[0];
@@ -615,36 +712,36 @@ function progHtml() {
   <div class="card"><div class="row"><h3 class="sp">Вес</h3><button class="b s" data-a="addWeight">${IC.plus} Записать</button></div>
     <div class="row" style="margin:6px 0"><div class="big" style="font-size:30px">${last ? nf(last.weight, 1) : '-'}</div><div class="mu sm">кг ${tr.length ? `· тренд ${nf(tr[tr.length - 1].t, 1)}` : ''}${tw ? ` · цель ${nf(tw, 1)}` : ''}</div></div>
     ${lineChart(tr.map(p => ({ d: p.d, y: p.w, t: p.t })))}<div class="hint" style="margin-top:8px">${fcTxt}</div></div>
-  <div class="card"><h3>Сила</h3>${recs.length ? `<div class="chips" style="margin-bottom:8px">${recs.slice(0, 12).map(r => `<button class="chip ${r.ex == sel ? 'on' : ''}" data-a="progEx" data-k="${r.ex}">${esc(exName(r.ex))}</button>`).join('')}</div>${lineChart(exPts, { c: '#9a5cff' })}<div class="xs mu">Расчётный максимум на 1 повтор по формуле Эпли</div>` : '<div class="empty sm">Появится после первых тренировок</div>'}</div>
-  ${boss.length ? `<div class="card"><h3>Боссы</h3><div class="xs mu" style="margin-bottom:6px">Силовые рубежи до следующего ранга</div>${boss.map(b => `<div class="quest"><div class="qi">${b.done ? '👑' : '⚔️'}</div><div class="sp"><div class="sm" style="font-weight:700">${esc(exName(b.e))}${b.done ? ' - побеждён' : `: ${nf(b.need)} кг на 1 раз → ${RANKS[b.nx]}`}</div><div class="bar gold" style="margin-top:6px"><i style="width:${Math.min(100, b.cur / b.need * 100)}%"></i></div></div><b class="sm">${nf(b.cur)}</b></div>`).join('')}</div>` : ''}
-  <div class="card"><h3>Подходы за неделю</h3><div class="xs mu" style="margin-bottom:8px">Для роста 10-20 рабочих подходов на мышцу</div>${MUSCLES.filter(m => !['neck', 'tibialis', 'serratus'].includes(m)).map(m => `<div class="row" style="margin:5px 0"><span class="sm" style="width:128px">${MN[m]}</span><div class="bar sp"><i style="width:${Math.min(100, wk[m] / 20 * 100)}%;background:${wk[m] < 6 ? '#5a7bd6' : wk[m] <= 20 ? '#3ddc84' : '#ff7a2a'}"></i></div><span class="xs mu" style="width:30px;text-align:right">${nf(wk[m], 1)}</span></div>`).join('')}</div>
+  <div class="card"><h3>Сила</h3>${recs.length ? `<div class="chips" style="margin-bottom:8px">${recs.slice(0, 12).map(r => `<button class="chip ${r.ex == sel ? 'on' : ''}" data-a="progEx" data-k="${r.ex}">${esc(exName(r.ex))}</button>`).join('')}</div>${lineChart(exPts, { c: '#d6c3a0' })}<div class="xs mu">Расчётный максимум на 1 повтор по формуле Эпли</div>` : '<div class="empty sm">Появится после первых тренировок</div>'}</div>
+  ${boss.length ? `<div class="card"><h3>Боссы</h3><div class="xs mu" style="margin-bottom:6px">Силовые рубежи до следующего ранга</div>${boss.map(b => `<div class="quest"><div class="qi">${b.done ? '✓' : ['I', 'II', 'III', 'IV', 'V', 'VI'][b.nx]}</div><div class="sp"><div class="sm" style="font-weight:700">${esc(exName(b.e))}${b.done ? ' - побеждён' : `: ${nf(b.need)} кг на 1 раз → ${RANKS[b.nx]}`}</div><div class="bar gold" style="margin-top:6px"><i style="width:${Math.min(100, b.cur / b.need * 100)}%"></i></div></div><b class="sm">${nf(b.cur)}</b></div>`).join('')}</div>` : ''}
+  <div class="card"><h3>Подходы за неделю</h3><div class="xs mu" style="margin-bottom:8px">Для роста 10-20 рабочих подходов на мышцу</div>${MUSCLES.filter(m => !['neck', 'tibialis', 'serratus'].includes(m)).map(m => `<div class="row" style="margin:5px 0"><span class="sm" style="width:128px">${MN[m]}</span><div class="bar sp"><i style="width:${Math.min(100, wk[m] / 20 * 100)}%;background:${wk[m] < 6 ? '#c99a52' : wk[m] <= 20 ? '#8fae7e' : '#e0533c'}"></i></div><span class="xs mu" style="width:30px;text-align:right">${nf(wk[m], 1)}</span></div>`).join('')}</div>
   <div class="card"><h3>Рекорды</h3>${recs.length ? recs.slice(0, 15).map(r => `<div class="li"><div class="sp">${esc(exName(r.ex))}<div class="xs mu">${r.at ? fdate(r.at) : 'калибровка'}</div></div><b>${nf(r.w, 1)}×${r.reps}</b><span class="xs mu" style="width:64px;text-align:right">≈${nf(r.e1rm)} кг</span></div>`).join('') : '<div class="empty sm">Пока нет</div>'}</div>`;
 }
 
 // ---------- ЭКРАН: ТРЕНЕР ----------
 function insights() {
   const out = [], lag = lagging(), tg = targets(), yday = dayFood(addDays(dkey(), -1)).t;
-  if (needDeload()) out.push({ i: '🛌', c: 'dn', t: 'Сила падает третью тренировку подряд в нескольких упражнениях. Нужна разгрузочная неделя: те же упражнения, объём -40-50%, вес -10%.' });
-  for (const l of lag.list.slice(0, 2)) out.push({ i: '🎯', c: '', t: `${MN[l.m]} отстаёт: ${l.why}. Добавь 2 упражнения по 3-4 подхода.` });
-  if (lag.pull > 0 && lag.push > lag.pull * 1.5) out.push({ i: '⚖️', c: 'dn', t: `Жимов (${nf(lag.push, 1)}) больше, чем тяг (${nf(lag.pull, 1)}). Для здоровых плеч держи примерно 1 к 1: добавь тяги и разведения в наклоне.` });
+  if (needDeload()) out.push({ i: '', c: 'dn', t: 'Сила падает третью тренировку подряд в нескольких упражнениях. Нужна разгрузочная неделя: те же упражнения, объём -40-50%, вес -10%.' });
+  for (const l of lag.list.slice(0, 2)) out.push({ i: '', c: '', t: `${MN[l.m]} отстаёт: ${l.why}. Добавь 2 упражнения по 3-4 подхода.` });
+  if (lag.pull > 0 && lag.push > lag.pull * 1.5) out.push({ i: '', c: 'dn', t: `Жимов (${nf(lag.push, 1)}) больше, чем тяг (${nf(lag.pull, 1)}). Для здоровых плеч держи примерно 1 к 1: добавь тяги и разведения в наклоне.` });
   const ups = Object.keys(S.recs).map(e => [e, suggest(e)]).filter(([, s]) => s?.t == 'up').slice(0, 3);
-  for (const [e, s] of ups) out.push({ i: '📈', c: 'up', t: `${exName(e)}: ${s.msg}` });
-  if (yday.kcal > 0 && yday.p < tg.p * 0.8) out.push({ i: '🥩', c: 'dn', t: `Вчера белка ${nf(yday.p)} г из ${tg.p}. Без белка мышцы не растут, даже при идеальных тренировках.` });
-  const ys = sugarDay(addDays(dkey(), -1)); if (ys.blood > ys.norm * 0.6) out.push({ i: '🍬', c: 'dn', t: `Вчера ${nf(ys.blood)} г сахара ушло «в кровь» - сладкое вне тренировки. Переноси его в окно: за час до и 2 часа после зала.` });
+  for (const [e, s] of ups) out.push({ i: '', c: 'up', t: `${exName(e)}: ${s.msg}` });
+  if (yday.kcal > 0 && yday.p < tg.p * 0.8) out.push({ i: '', c: 'dn', t: `Вчера белка ${nf(yday.p)} г из ${tg.p}. Без белка мышцы не растут, даже при идеальных тренировках.` });
+  const ys = sugarDay(addDays(dkey(), -1)); if (ys.blood > ys.norm * 0.6) out.push({ i: '', c: 'dn', t: `Вчера ${nf(ys.blood)} г сахара ушло «в кровь» - сладкое вне тренировки. Переноси его в окно: за час до и 2 часа после зала.` });
   const lastW = S.works[0]; if (lastW && (Date.now() - new Date(lastW.started_at)) / 864e5 > 5) out.push({ i: '⏰', c: 'dn', t: `Последняя тренировка ${ago(lastW.started_at)}. Мышцы любят регулярность - хотя бы короткая сессия сегодня.` });
-  if (!out.length) out.push({ i: '✅', c: 'up', t: S.works.length ? 'Всё по плану: объём в норме, перекосов нет. Продолжай добивать повторы и поднимать веса.' : 'Проведи первую тренировку - и я начну подсказывать, где добавить вес и что отстаёт.' });
+  if (!out.length) out.push({ i: '', c: 'up', t: S.works.length ? 'Всё по плану: объём в норме, перекосов нет. Продолжай добивать повторы и поднимать веса.' : 'Проведи первую тренировку - и я начну подсказывать, где добавить вес и что отстаёт.' });
   return out;
 }
 function coachHtml() {
-  return `<div class="top"><h1>ИИ-тренер</h1></div>
-  <div class="card"><h3>Разбор на сегодня</h3>${insights().map(x => `<div class="hint ${x.c}">${x.i} ${esc(x.t)}</div>`).join('')}</div>
-  <div class="card"><h3>Спроси тренера</h3><div class="chat">${S.chat.length ? S.chat.map(m => `<div class="msg ${m.r}">${esc(m.t)}</div>`).join('') : '<div class="mu sm">Например: «почему стоит жим?», «чем заменить присед, болит колено?», «составь тренировку на спину на 45 минут»</div>'}<div id="chatEnd"></div></div>
-    <div class="row" style="margin-top:10px"><input class="in" id="cq" placeholder="Вопрос тренеру" data-k13="ask"><button class="b v" data-a="ask" style="width:56px;padding:0">➤</button></div>
-    ${S.chat.length ? '<button class="b s g" style="margin-top:6px" data-a="clearChat">Очистить чат</button>' : ''}<div class="xs mu" style="margin-top:6px">До 20 вопросов в день. Тренер не врач: при боли - к специалисту.</div></div>`;
+  return `<div class="top"><h1>${t('ИИ-тренер')}</h1></div>
+  <div class="card"><h3>${t('Разбор на сегодня')}</h3>${insights().map(x => `<div class="hint ${x.c}">${x.i} ${esc(x.t)}</div>`).join('')}</div>
+  <div class="card"><h3>${t('Спроси тренера')}</h3><div class="chat">${S.chat.length ? S.chat.map(m => `<div class="msg ${m.r}">${esc(m.t)}</div>`).join('') : '<div class="mu sm">Например: «почему стоит жим?», «чем заменить присед, болит колено?», «составь тренировку на спину на 45 минут»</div>'}<div id="chatEnd"></div></div>
+    <div class="row" style="margin-top:10px"><input class="in" id="cq" placeholder="${t('Вопрос тренеру')}" data-k13="ask"><button class="b v" data-a="ask" style="width:56px;padding:0">→</button></div>
+    ${S.chat.length ? `<button class="b s g" style="margin-top:6px" data-a="clearChat">${t('Очистить чат')}</button>` : ''}${aiLimitNote()}</div>`;
 }
 function aiContext() {
   const d = P(), lv = levels(), wk = weekly(), tg = targets(), t = dayFood(dkey()).t;
-  return [`Пол ${d.sex == 'f' ? 'ж' : 'м'}, ${age()} лет, рост ${d.height} см, вес ${bw()} кг, цель: ${{ cut: 'сушка', keep: 'поддержание', bulk: 'масса' }[d.goal || 'keep']}${d.tw ? ' до ' + d.tw + ' кг' : ''}, тренировок в неделю ${d.days || 3}, опыт ${d.exp || '-'}.`,
+  return [...(LANG != 'ru' ? [`Отвечай пользователю на языке: ${LANG == 'kk' ? 'казахский' : 'английский'}.`] : []), `Пол ${d.sex == 'f' ? 'ж' : 'м'}, ${age()} лет, рост ${d.height} см, вес ${bw()} кг, цель: ${{ cut: 'сушка', keep: 'поддержание', bulk: 'масса' }[d.goal || 'keep']}${d.tw ? ' до ' + d.tw + ' кг' : ''}, тренировок в неделю ${d.days || 3}, опыт ${d.exp || '-'}.`,
     `Уровень героя ${heroLevel()}, ранг ${RANKS[rankIdx()]}.`,
     'Уровни мышц: ' + MUSCLES.map(m => `${MN[m]} ${lv[m]}`).join(', '),
     'Подходов за 7 дней: ' + MUSCLES.map(m => `${MN[m]} ${nf(wk[m], 1)}`).join(', '),
@@ -686,19 +783,19 @@ function obHtml() {
   const opt = (k, v, e, t, s) => `<button class="opt ${d[k] == v ? 'on' : ''}" data-a="obSet" data-k="${k}" data-v="${v}"><span class="e">${e}</span><span class="sp"><b>${t}</b>${s ? `<div class="xs mu">${s}</div>` : ''}</span></button>`;
   let body = '';
   if (st == 'nick') body = `<h1>Создадим героя</h1><div class="mu" style="margin:6px 0 10px">Как тебя звать в игре?</div><input class="in" data-in="ob" data-k="nick" value="${esc(d.nick || '')}" placeholder="Ник или имя">
-    <label class="l">Пол</label>${opt('sex', 'm', '🧔', 'Мужской')}${opt('sex', 'f', '👩', 'Женский')}`;
+    <label class="l">Пол</label>${opt('sex', 'm', 'М', 'Мужской')}${opt('sex', 'f', 'Ж', 'Женский')}`;
   if (st == 'body') body = `<h1>Твои параметры</h1><div class="mu" style="margin:6px 0">Нужны для расчёта калорий и силы</div>
     <label class="l">Год рождения</label><input class="in" inputmode="numeric" data-in="ob" data-k="by" value="${d.by || ''}" placeholder="например, 2005">
     <div class="grid2"><div><label class="l">Рост, см</label><input class="in" inputmode="numeric" data-in="ob" data-k="height" value="${d.height || ''}"></div><div><label class="l">Вес, кг</label><input class="in" inputmode="decimal" data-in="ob" data-k="weight" value="${d.weight || ''}"></div></div>`;
-  if (st == 'goal') body = `<h1>Цель</h1>${opt('goal', 'cut', '🔥', 'Сушка', 'убрать жир, сохранить мышцы')}${opt('goal', 'keep', '⚖️', 'Поддержание', 'рекомпозиция, сила')}${opt('goal', 'bulk', '💪', 'Масса', 'набор мышц')}
+  if (st == 'goal') body = `<h1>Цель</h1>${opt('goal', 'cut', '−', 'Сушка', 'убрать жир, сохранить мышцы')}${opt('goal', 'keep', '=', 'Поддержание', 'рекомпозиция, сила')}${opt('goal', 'bulk', '+', 'Масса', 'набор мышц')}
     <label class="l">Целевой вес, кг (необязательно)</label><input class="in" inputmode="decimal" data-in="ob" data-k="tw" value="${d.tw || ''}">`;
   if (st == 'train') body = `<h1>Тренировки</h1><label class="l">Сколько раз в неделю</label><div class="chips">${[1, 2, 3, 4, 5, 6].map(n => `<button class="chip ${d.days == n ? 'on' : ''}" data-a="obSet" data-k="days" data-v="${n}">${n}</button>`).join('')}</div>
-    <label class="l">Опыт</label>${opt('exp', 'new', '🌱', 'Новичок', 'меньше года')}${opt('exp', 'mid', '⚔️', 'Средний', '1-3 года')}${opt('exp', 'pro', '🏆', 'Опытный', '3+ лет')}`;
+    <label class="l">Опыт</label>${opt('exp', 'new', 'I', 'Новичок', 'меньше года')}${opt('exp', 'mid', 'II', 'Средний', '1-3 года')}${opt('exp', 'pro', 'III', 'Опытный', '3+ лет')}`;
   if (st == 'calib') body = `<h1>Калибровка силы</h1><div class="mu sm" style="margin:6px 0 10px">Впиши рабочий вес и повторы в базовых упражнениях - стартовые уровни мышц поставлю по силе. Чего не делаешь - пропусти.</div>
     ${CALIB.map(e => `<div class="row" style="margin:8px 0"><span class="sp sm" style="font-weight:700">${esc(exName(e))}${e == 'pullup' ? '<div class="xs mu">доп. вес (0 - свой вес)</div>' : ''}</span><input class="in" style="width:84px;text-align:center" inputmode="decimal" placeholder="кг" data-in="obc" data-k="${e}" data-f="w" value="${d.calib?.[e]?.w ?? ''}"><span class="mu">×</span><input class="in" style="width:64px;text-align:center" inputmode="numeric" placeholder="раз" data-in="obc" data-k="${e}" data-f="reps" value="${d.calib?.[e]?.reps ?? ''}"></div>`).join('')}`;
   if (st == 'modes') body = `<h1>Последнее</h1>
-    <button class="opt ${d.halal ? 'on' : ''}" data-a="obTog" data-k="halal"><span class="e">🕌</span><span class="sp"><b>Халяль-режим</b><div class="xs mu">предупреждать о сомнительном составе</div></span></button>
-    <button class="opt ${d.ramadan ? 'on' : ''}" data-a="obTog" data-k="ramadan"><span class="e">🌙</span><span class="sp"><b>Режим Рамадана</b><div class="xs mu">делить калории на сухур и ифтар</div></span></button>
+    <button class="opt ${d.halal ? 'on' : ''}" data-a="obTog" data-k="halal"><span class="e" style="font-size:15px">حلال</span><span class="sp"><b>Халяль-режим</b><div class="xs mu">предупреждать о сомнительном составе</div></span></button>
+    <button class="opt ${d.ramadan ? 'on' : ''}" data-a="obTog" data-k="ramadan"><span class="e">☾</span><span class="sp"><b>Режим Рамадана</b><div class="xs mu">делить калории на сухур и ифтар</div></span></button>
     <div class="hint" style="margin-top:12px">Приложение не заменяет врача. При боли и травмах - к специалисту.</div>`;
   return `<div style="padding-top:14px"><div class="step">${OB.map((x, i) => `<i class="${i <= o.i ? 'on' : ''}"></i>`).join('')}</div>${body}
   <div class="grid2" style="margin-top:20px">${o.i ? `<button class="b" data-a="obNav" data-d="-1">Назад</button>` : '<span></span>'}<button class="b p" data-a="obNav" data-d="1">${o.i == OB.length - 1 ? 'Создать героя' : 'Дальше'}</button></div></div>`;
@@ -707,9 +804,9 @@ function obHtml() {
 // ---------- ДЕЙСТВИЯ ----------
 const A = {
   tab(el) { const a = TABS.findIndex(t => t[0] == S.tab), b = TABS.findIndex(t => t[0] == el.dataset.k); S.anim = b < a ? 'enter-l' : 'enter-r'; S.tab = el.dataset.k; closeSheet(true); scrollTo(0, 0); render(); vib(6); },
-  mode(el) { S.mode = el.dataset.k; document.querySelectorAll('.modes .chip').forEach(c => c.classList.toggle('on', c.dataset.k == S.mode)); S.body3d?.paint(paintMap()); const lg = $('.leg'); if (lg) { const tmp = document.createElement('div'); tmp.innerHTML = heroHtml(); lg.innerHTML = tmp.querySelector('.leg').innerHTML; } },
-  view() { S.side = S.side == 'back' ? 'front' : 'back'; S.body3d?.view(S.side); },
-  muscle(el) { openMuscle(el.dataset.k); },
+  mode(el) { S.mode = el.dataset.k; document.querySelectorAll('.modes .chip').forEach(c => c.classList.toggle('on', c.dataset.k == S.mode)); CO.at = 0; S.body3d?.paint(paintMap()); const lg = $('.leg'); if (lg) { const tmp = document.createElement('div'); tmp.innerHTML = heroHtml(); lg.innerHTML = tmp.querySelector('.leg').innerHTML; } },
+  view() { S.side = S.side == 'back' ? 'front' : 'back'; S.body3d?.view(S.side); CO.at = 0; },
+  muscle(el) { $("#tapb")?.remove(); openMuscle(el.dataset.k); },
   // онбординг
   obSet(el) { const v = el.dataset.v; S.ob.d[el.dataset.k] = isNaN(+v) ? v : +v; LS.set('ob', S.ob); render(); },
   obTog(el) { S.ob.d[el.dataset.k] = !S.ob.d[el.dataset.k]; LS.set('ob', S.ob); render(); },
@@ -754,11 +851,11 @@ const A = {
       <button class="b p w" style="margin-top:14px" data-a="startPlan">${IC.fire} Начать</button>`);
     S.plan = pl;
   },
-  startPlan() { closeSheet(true); startW('Тренировка дня', S.plan.items.map(e => newItem(e, 3))); },
-  startEmpty() { startW('Тренировка', []); A.pickEx(); },
+  startPlan() { closeSheet(true); startCheck('Тренировка дня', S.plan.items.map(e => newItem(e, 3))); },
+  startEmpty() { if (startCheck('Тренировка', [])) A.pickEx(); },
   startDay(el) {
     const p = S.progs.find(x => x.id == el.dataset.k), d = p.days[+el.dataset.i];
-    startW(`${p.name}: ${d.name}`, d.items.map(it => { const n = newItem(it.ex, it.sets || 3, it.rmin, it.rmax); if (it.w && !n.sets[0].w) n.sets.forEach(s => s.w = +it.w); return n; }), { program_id: p.id, day_idx: +el.dataset.i });
+    startCheck(`${p.name}: ${d.name}`, d.items.map(it => { const n = newItem(it.ex, it.sets || 3, it.rmin, it.rmax); if (it.w && !n.sets[0].w) n.sets.forEach(s => s.w = +it.w); return n; }), { program_id: p.id, day_idx: +el.dataset.i });
   },
   async useTpl(el) { try { await DB.saveProg(tplToProg(TPL[+el.dataset.k])); render(); toast('Программа добавлена. Можно менять веса и упражнения'); } catch (e) { toast(e.message, 1); } },
   newProg() { editProg({ name: 'Моя программа', days: [{ name: 'День 1', items: [] }] }); },
@@ -777,7 +874,7 @@ const A = {
       s.done = true; s.at = new Date().toISOString(); vib([15, 40, 15]); S.justDone = i + '-' + j;
       if (s.kind != 'warm') startRest(isCompound(it.ex) ? 150 : 90);
       const e1 = e1rm((+s.w || 0) + (EX[it.ex]?.bw || 0) * bw(), s.reps), pr = S.recs[it.ex];
-      if (pr && e1 > pr.e1rm + 0.05 && s.kind != 'warm') toast(`🏆 Новый рекорд: ${exName(it.ex)} ≈${nf(e1)} кг`);
+      if (pr && e1 > pr.e1rm + 0.05 && s.kind != 'warm') toast(`Новый рекорд: ${exName(it.ex)} ≈${nf(e1)} кг`);
     } else s.done = false;
     saveW(); render();
   },
@@ -834,7 +931,7 @@ const A = {
         const ai = (r.items || []).map(x => ({ name: x.name, ex: findEx(x.name), sets: (x.sets || []).filter(st => +st.reps > 0).map(st => ({ w: +st.w || 0, reps: +st.reps })) }));
         if (ai.length && ai.every(x => x.ex && x.sets.length)) items = ai;
       } catch (e) { }
-      if (btn) btn.textContent = '➤';
+      if (btn) btn.textContent = '→';
     }
     const ok = items.filter(x => x.ex && x.sets.length), miss = items.filter(x => !x.ex || !x.sets.length);
     if (!ok.length) {
@@ -905,8 +1002,8 @@ const A = {
   howSugar() {
     const d = sugarDay();
     sheet(`<h2>Как считаем сахар</h2><div class="sm" style="line-height:1.6;margin-top:8px"><b>Норма</b> - не больше 10% калорий из сахара (это ${Math.round(targets().kcal * 0.1 / 4)} г при твоей норме), идеально - до 5% (${Math.round(targets().kcal * 0.05 / 4)} г). В день тренировки добавляем 0.3 г на кг веса (+${Math.round(0.3 * bw())} г): мышцам нужно восполнить гликоген.<br><br>
-      <b>💪 В мышцы</b> - быстрые углеводы, съеденные за час до тренировки и в течение 2 часов после. Мышцы после нагрузки сами забирают глюкозу.<br>
-      <b>⚡ В кровь</b> - продукты с высоким гликемическим индексом (70+) вне тренировки: резкий скачок сахара и инсулина, потом голод, лишнее легче уходит в жир.<br>
+      <b>В мышцы</b> - быстрые углеводы, съеденные за час до тренировки и в течение 2 часов после. Мышцы после нагрузки сами забирают глюкозу.<br>
+      <b>В кровь</b> - продукты с высоким гликемическим индексом (70+) вне тренировки: резкий скачок сахара и инсулина, потом голод, лишнее легче уходит в жир.<br>
       <b>Средне / плавно</b> - ГИ 55-69 и ниже 55: сахар поступает медленно.<br><br>
       <b>Гликемическая нагрузка</b> = ГИ × углеводы / 100 за день: до 80 - низкая, 80-120 - средняя, выше - высокая.<br><br>
       <span class="mu">Модель упрощённая: на скорость влияют порция, жир и белок в приёме пищи. Время приёма - когда ты его записал. Для блюд с фото сахар и ГИ оцениваются по похожим продуктам из базы.</span></div>`);
@@ -931,6 +1028,8 @@ const A = {
   // тренер
   async ask() {
     const q = $('#cq').value.trim(); if (q.length < 2) return;
+    if (!qLeft()) return proSheet(`Бесплатно - ${FREE_Q} вопросов в день. Завтра лимит обновится, а в Pro вопросов без ограничений.`);
+    if (!isPro()) LS.set('q_' + dkey(), qUsed() + 1);
     S.chat.push({ r: 'u', t: q }); S.chat.push({ r: 'a', t: '...' }); render();
     try { const r = await DB.ai({ mode: 'chat', text: q, context: aiContext(), history: S.chat.slice(-8, -2) }); S.chat[S.chat.length - 1].t = r.text; }
     catch (e) { S.chat[S.chat.length - 1].t = e.message; }
@@ -940,13 +1039,16 @@ const A = {
   // настройки
   settings() {
     const d = P();
-    sheet(`<h2>Настройки</h2>
+    sheet(`<h2>${t('Настройки')}</h2>
+      <label class="l">${t('Язык')}</label><div class="chips">${LANGS.map(([k, n]) => `<button class="chip ${LANG == k ? 'on' : ''}" data-a="lang" data-k="${k}">${n}</button>`).join('')}</div>
       <label class="l">Ник</label><input class="in" id="stn" value="${esc(S.prof?.nick || '')}">
       <div class="grid2"><div><label class="l">Вес, кг</label><input class="in" id="stw" inputmode="decimal" value="${d.weight || ''}"></div><div><label class="l">Цель, кг</label><input class="in" id="sttw" inputmode="decimal" value="${d.tw || ''}"></div></div>
       <div class="grid2"><div><label class="l">Рост, см</label><input class="in" id="sth" inputmode="numeric" value="${d.height || ''}"></div><div><label class="l">Тренировок в неделю</label><input class="in" id="std" inputmode="numeric" value="${d.days || 3}"></div></div>
       <label class="l">Цель</label><select class="in" id="stg">${[['cut', 'Сушка'], ['keep', 'Поддержание'], ['bulk', 'Масса']].map(([k, n]) => `<option value="${k}" ${d.goal == k ? 'selected' : ''}>${n}</option>`).join('')}</select>
       <label class="row" style="margin-top:12px"><input type="checkbox" id="str" ${d.ramadan ? 'checked' : ''}> Режим Рамадана</label>
       <label class="row" style="margin-top:8px"><input type="checkbox" id="sthl" ${d.halal ? 'checked' : ''}> Халяль-режим</label>
+      <label class="row" style="margin-top:8px"><input type="checkbox" id="stnm" ${d.namaz ? 'checked' : ''}> Учитывать время намаза</label>
+      <button class="li" style="width:100%;margin-top:10px;background:none;border-left:0;border-right:0;border-bottom:0;color:var(--tx)" data-a="pro"><div class="sp" style="text-align:left"><b>Superhero Pro</b><div class="xs mu">${isPro() ? 'включён' : '1 990 ₸ в месяц · есть код доступа?'}</div></div>${IC.fwd}</button>
       <button class="b p w" style="margin-top:14px" data-a="saveSettings">Сохранить</button>
       <div class="card" style="margin-top:14px"><div class="row"><h3 class="sp">Уведомления</h3><span class="tag">${S.pushOn ? 'включены' : 'выключены'}</span></div>
         <div class="xs mu" style="margin-bottom:8px">Напомню добрать белок и сходить в зал. На iPhone работают, только если приложение добавлено на главный экран.</div>
@@ -958,7 +1060,7 @@ const A = {
       <div class="xs mu" style="text-align:center;margin-top:10px">Superhero · v1 · данные видишь только ты<br><a href="privacy.html" target="_blank">Политика данных</a> · <a href="/delete-account.html" target="_blank">Удаление аккаунта</a></div>`);
   },
   async saveSettings(el) {
-    const d = { ...P(), weight: +$('#stw').value.replace(',', '.') || P().weight, tw: +$('#sttw').value.replace(',', '.') || null, height: +$('#sth').value || P().height, days: +$('#std').value || 3, goal: $('#stg').value, ramadan: $('#str').checked, halal: $('#sthl').checked };
+    const d = { ...P(), weight: +$('#stw').value.replace(',', '.') || P().weight, tw: +$('#sttw').value.replace(',', '.') || null, height: +$('#sth').value || P().height, days: +$('#std').value || 3, goal: $('#stg').value, ramadan: $('#str').checked, halal: $('#sthl').checked, namaz: $('#stnm').checked };
     el.disabled = true;
     try { await DB.saveProfile(d, $('#stn').value.trim() || S.prof?.nick); closeSheet(true); render(); toast('Сохранено, опыт пересчитан'); } catch (e) { toast(e.message, 1); el.disabled = false; }
   },
@@ -1034,7 +1136,7 @@ function exList() {
 }
 A.exInfo = el => {
   const e = EX[el.dataset.k]; if (!e) return;
-  const roles = [[1, 'основная', '#ff7a2a'], [0.5, 'помогает', '#ffc107'], [0.25, 'стабилизирует', '#3d8bff']];
+  const roles = [[1, 'основная', '#e0533c'], [0.5, 'помогает', '#d9a441'], [0.25, 'стабилизирует', '#cfc6b8']];
   const keep = S.pickCb ? { cb: S.pickCb, m: S.pickM } : null;
   sheet(`<h2>${esc(e.ru)}</h2><div class="xs mu" style="margin:4px 0">${esc(e.en || '')}</div>
     <div id="mini" style="height:330px;margin:4px -16px;position:relative"></div>
@@ -1045,7 +1147,7 @@ A.exInfo = el => {
     const box = $('#mini'); if (!box) return;
     try {
       S.mini = createBody(box, { autoRotate: true, dist: 3.1 });
-      const map = {}; for (const m of MUSCLES) { const k = e.m[m] || 0; map[m] = k >= 1 ? { color: '#ff7a2a', emit: 0.35, glowColor: '#ff9a3a', pulse: { f: 0.9, a: 1.8, g: 0.8 }, wave: 1 } : k >= 0.5 ? { color: '#ffc107', emit: 0.25, glowColor: '#ffd36a', pulse: { f: 0.6, a: 1, g: 0.35 } } : k > 0 ? { color: '#3d8bff', emit: 0.2, pulse: { f: 0.4, a: 0.6, g: 0.15 } } : { color: '#262b3c', emit: 0.04 }; }
+      const map = {}; for (const m of MUSCLES) { const k = e.m[m] || 0; map[m] = k >= 1 ? { color: '#e0533c', emit: 0.35, glowColor: '#f06a4a', pulse: { f: 0.9, a: 1.8, g: 0.8 }, wave: 1 } : k >= 0.5 ? { color: '#d9a441', emit: 0.25, glowColor: '#d6c3a0', pulse: { f: 0.6, a: 1, g: 0.35 } } : k > 0 ? { color: '#cfc6b8', emit: 0.2, pulse: { f: 0.4, a: 0.6, g: 0.15 } } : { color: '#2a2521', emit: 0.04 }; }
       S.mini.paint(map);
       const back = ['lats', 'midback', 'traps', 'delt_r', 'triceps', 'lowback', 'glutes', 'hams', 'calves', 'glute_med'].reduce((a, m) => a + (e.m[m] || 0), 0), front = Object.keys(e.m).reduce((a, m) => a + e.m[m], 0) - back;
       if (back > front) S.mini.view('back');
@@ -1133,7 +1235,7 @@ function logToWorkout(items) {
     });
     undo.push({ ex: x.ex, created, before: from, snap: JSON.parse(JSON.stringify(it.sets)) });
     const pr = S.recs[x.ex], best = Math.max(...x.sets.map(st => e1rm((+st.w || 0) + (EX[x.ex]?.bw || 0) * bw(), st.reps)));
-    done.push(`✓ ${exName(x.ex)}: ${x.sets.map(st => (st.w ? nf(st.w, 1) + '×' : '') + st.reps).join(', ')}${pr && best > pr.e1rm + 0.05 ? ' 🏆 рекорд!' : ''}`);
+    done.push(`✓ ${exName(x.ex)}: ${x.sets.map(st => (st.w ? nf(st.w, 1) + '×' : '') + st.reps).join(', ')}${pr && best > pr.e1rm + 0.05 ? ' - рекорд!' : ''}`);
   });
   return { undo, text: done.join('\n') };
 }
@@ -1141,7 +1243,7 @@ function logToWorkout(items) {
 function addFoodSheet(meal, mode) {
   S.fMeal = meal;
   const recent = [...new Map(S.food.slice().reverse().map(f => [f.name, f])).values()].slice(0, 8);
-  sheet(`<div class="row"><h2 class="sp">${MEALS.find(m => m[0] == meal)[1]}</h2></div>
+  sheet(`<div class="row"><h2 class="sp">${(mealsList().find(m => m[0] == meal) || MEALS.find(m => m[0] == meal))[1]}</h2></div>
     <div class="chips" style="margin:10px 0">${[['s', 'Поиск'], ['photo', 'Фото'], ['text', 'Словами'], ['man', 'Вручную']].map(([k, n]) => `<button class="chip ${(mode || 's') == k ? 'on' : ''}" data-a="fMode" data-k="${k}">${n}</button>`).join('')}</div>
     <div id="fbox"></div>`);
   S.fRecent = recent; fMode(mode || 's');
@@ -1195,7 +1297,7 @@ function aiFoodResult(r) {
   S.fAi = r.items;
   const warn = P().halal && r.items.some(i => HARAM.test(i.name));
   $('#fres').innerHTML = `<h3 style="margin-top:12px">${esc(r.title || 'Что нашёл')}</h3>${r.descr ? `<div class="xs mu">${esc(r.descr)}</div>` : ''}
-    ${warn ? '<div class="hint dn">🕌 В составе может быть не халяль - проверь.</div>' : ''}
+    ${warn ? '<div class="hint dn">В составе может быть не халяль - проверь.</div>' : ''}
     ${r.items.map((i, k) => `<div class="fi"><input type="checkbox" checked id="fa${k}"><div class="sp">${esc(i.name)}<div class="xs mu">${nf(i.kcal)} ккал · Б ${nf(i.p, 1)}</div></div><input class="in" style="width:80px;height:38px;text-align:center" inputmode="numeric" id="fag${k}" value="${i.g}"><span class="xs mu">г</span></div>`).join('')}
     ${r.note ? `<div class="xs mu" style="margin-top:6px">${esc(r.note)}</div>` : ''}<button class="b p w" style="margin-top:12px" data-a="fAiAdd">Добавить отмеченное</button>`;
 }
@@ -1258,9 +1360,9 @@ function showResult(res, nsets) {
   S.flashAfter = (res.muscles || []).slice(0, 8).map(m => m.m);
   S.tab = 'hero'; render();
   sheet(`<div style="text-align:center"><div class="xs mu">Тренировка завершена · ${nsets} подходов</div><div class="big pop" style="font-size:52px;margin:6px 0" data-cnt="${res.xp}" data-pre="+" data-post=" XP">+0 XP</div>
-    ${heroUp ? `<div class="lvup pop" style="font-size:16px">⚡ ГЕРОЙ ДОСТИГ ${res.hero} УРОВНЯ</div>` : ''}</div>
-    ${ups.length ? `<div class="card" style="border-color:#ffb02066"><h3>Новый уровень</h3>${ups.map(m => `<div class="res-m"><span class="dot" style="background:${lvColor(m.lv)[1]}"></span><span class="sp">${MN[m.m]}</span><span class="lvup">${m.lv0} → ${m.lv}</span></div>`).join('')}</div>` : ''}
-    ${(res.prs || []).length ? `<div class="card"><h3>🏆 Личные рекорды</h3>${res.prs.map(p => `<div class="res-m"><span class="sp">${esc(exName(p.ex))}</span><b>${nf(p.w, 1)}×${p.reps}</b><span class="xs mu">≈${nf(p.e1rm)} кг</span></div>`).join('')}</div>` : ''}
+    ${heroUp ? `<div class="lvup pop" style="font-size:16px">ГЕРОЙ ДОСТИГ ${res.hero} УРОВНЯ</div>` : ''}</div>
+    ${ups.length ? `<div class="card" style="border-color:#d6c3a055"><h3>Новый уровень</h3>${ups.map(m => `<div class="res-m"><span class="dot" style="background:${lvColor(m.lv)[1]}"></span><span class="sp">${MN[m.m]}</span><span class="lvup">${m.lv0} → ${m.lv}</span></div>`).join('')}</div>` : ''}
+    ${(res.prs || []).length ? `<div class="card"><h3>Личные рекорды</h3>${res.prs.map(p => `<div class="res-m"><span class="sp">${esc(exName(p.ex))}</span><b>${nf(p.w, 1)}×${p.reps}</b><span class="xs mu">≈${nf(p.e1rm)} кг</span></div>`).join('')}</div>` : ''}
     <div class="card"><h3>Опыт по мышцам</h3>${(res.muscles || []).slice(0, 10).map(m => `<div class="res-m"><span class="sp sm">${MN[m.m]}</span><div class="bar gold" style="width:40%"><i style="width:${Math.min(100, m.gain / Math.max(...res.muscles.map(x => x.gain)) * 100)}%"></i></div><b class="sm" style="width:46px;text-align:right">+${nf(m.gain)}</b></div>`).join('')}</div>
     <div class="grid2"><button class="b" data-a="shareCard">${IC.share} Поделиться</button><button class="b p" data-a="closeSh">Круто!</button></div>`);
   vib([30, 60, 30, 60, 80]);
@@ -1271,15 +1373,23 @@ async function shareCard() {
   if (!S.body3d) { S.tab = 'hero'; render(); await new Promise(r => setTimeout(r, 800)); }
   const shot = S.body3d?.shot(); if (!shot) return;
   const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
-  const g = x.createRadialGradient(540, 700, 50, 540, 900, 1100); g.addColorStop(0, '#232a52'); g.addColorStop(1, '#07080d'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  const g = x.createRadialGradient(540, 700, 50, 540, 900, 1100); g.addColorStop(0, '#26201b'); g.addColorStop(1, '#070606'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
   const img = new Image(); img.src = shot; await img.decode();
   const k = Math.min(1000 / img.width, 1250 / img.height), iw = img.width * k, ih = img.height * k; x.drawImage(img, (1080 - iw) / 2, 250, iw, ih);
-  x.textAlign = 'center'; x.fillStyle = '#fff'; x.font = '900 64px Unbounded, sans-serif'; x.fillText('SUPERHERO', 540, 150);
-  x.fillStyle = '#ffb020'; x.font = '800 44px Unbounded, sans-serif'; x.fillText(`${RANKS[rankIdx()].toUpperCase()} · УРОВЕНЬ ${heroLevel()}`, 540, 1580);
-  x.fillStyle = '#eef1ff'; x.font = '700 52px Manrope, sans-serif'; x.fillText(S.prof?.nick || 'Герой', 540, 1660);
+  await document.fonts.ready;
+  const hl = heroLevel(), mi = metalIdx(hl), sp = seasonPts(), me = board('fr').find(z => z.me), d = new Date();
+  x.textAlign = 'center'; x.fillStyle = '#9b8f80'; x.font = '700 30px Manrope, sans-serif';
+  x.fillText([...'SUPERHERO'].join(' ') + '  ·  ' + t('Сезон').toUpperCase() + ' ' + MON[d.getMonth()].toUpperCase(), 540, 120);
+  x.fillStyle = '#ece6dc'; x.font = '700 96px "Cormorant Garamond", serif'; x.fillText(S.prof?.nick || t('Герой'), 540, 1560);
+  // металлический жетон уровня
+  const mg = x.createLinearGradient(380, 1600, 700, 1680); const MG = [['#6e6b66', '#bdb9b1'], ['#7a4a22', '#d9a06a'], ['#7f8790', '#eef1f4'], ['#9a6d12', '#f6d77f'], ['#3f6b78', '#d4f0f6'], ['#7a1414', '#f06a4a']][mi];
+  mg.addColorStop(0, MG[0]); mg.addColorStop(0.45, MG[1]); mg.addColorStop(0.72, MG[0]); mg.addColorStop(1, MG[1]);
+  x.fillStyle = mg; x.beginPath(); x.roundRect(360, 1600, 360, 76, 38); x.fill();
+  x.fillStyle = '#141210'; x.font = '800 32px Manrope, sans-serif'; x.fillText(`${METAL[mi].toUpperCase()} · ${hl}`, 540, 1650);
   const top = MUSCLES.map(m => [m, S.stats[m]?.level || 1]).sort((a, b) => b[1] - a[1]).slice(0, 3);
-  x.fillStyle = '#8c93ad'; x.font = '600 36px Manrope, sans-serif'; x.fillText(top.map(([m, l]) => `${MN[m]} ${l}`).join('  ·  '), 540, 1740);
-  x.fillStyle = '#5a6080'; x.font = '600 30px Manrope, sans-serif'; x.fillText('degirmen-navoi.kz/fit', 540, 1850);
+  x.fillStyle = '#cfc6b8'; x.font = 'italic 500 42px "Cormorant Garamond", serif'; x.fillText(top.map(([m, l]) => `${MN[m]} ${l}`).join('   ·   '), 540, 1750);
+  x.fillStyle = '#d6c3a0'; x.font = '700 32px Manrope, sans-serif'; x.fillText(`${nf(sp.total)} ${t('очков')}  ·  ${t('{p} место из {n} среди друзей', { p: me.pl, n: board('fr').length })}`, 540, 1810);
+  x.fillStyle = '#6f665b'; x.font = '600 28px Manrope, sans-serif'; x.fillText('degirmen-navoi.kz/fit', 540, 1880);
   const blob = await new Promise(r => c.toBlob(r, 'image/png'));
   const file = new File([blob], 'superhero.png', { type: 'image/png' });
   try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Мой герой в Superhero' }); return; } } catch (e) { if (e.name == 'AbortError') return; }
@@ -1315,7 +1425,7 @@ setInterval(() => { const t = $('#wtime'); if (t && S.w) t.textContent = `${Math
 function demoLoad() {
   if (S.prof) return;
   S.user = { id: 'demo' };
-  S.prof = { nick: 'Демо-герой', data: { sex: 'm', by: 2007, height: 178, weight: 77, tw: 72, goal: 'cut', days: 3, exp: 'mid', halal: true }, xp: 0, rank: 0 };
+  S.prof = { nick: 'Демо-герой', data: { sex: 'm', by: 2007, height: 178, weight: 77, tw: 72, goal: 'cut', days: 3, exp: 'mid', halal: true, namaz: true, city: 'almaty' }, xp: 0, rank: 0 };
   const now = Date.now(), day = 864e5, plan = [['bench', 80, 8], ['incline_bench', 60, 10], ['lateral_raise', 12, 14], ['pushdown_rope', 30, 12], ['row', 70, 10], ['lat_pulldown', 65, 10], ['barbell_curl', 35, 10], ['squat', 100, 6], ['rdl', 90, 8], ['calf_standing', 80, 12]];
   const days = [[0, 1, 2, 3], [4, 5, 6], [7, 8, 9]];
   let k = 0;
@@ -1359,6 +1469,165 @@ function demoSave(w) {
   const res = { xp: S.works[0].xp, muscles, prs, hero0: h0, hero: heroLevel() };
   S.works[0].summary = res; return res;
 }
+
+
+// ---------- НАМАЗ И РАМАДАН ----------
+// Время считается на телефоне по методу ДУМК (фаджр 15°, иша 15°, аср по ханафитскому мазхабу)
+const PR5 = ['fajr', 'dhuhr', 'asr', 'maghrib', 'isha'];
+const hm = d => d.toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit', timeZone: 'Asia/Almaty' });
+const nmzOn = () => !!P().namaz;
+function ptDay(k = dkey()) { const c = CITIES[P().city || 'almaty'] || CITIES.almaty; return prayerTimes(new Date(k + 'T12:00:00'), c[1], c[2], 5); }
+function nextPrayer(now = Date.now()) {
+  for (const k of [dkey(), addDays(dkey(), 1)]) { const t = ptDay(k); for (const p of PR5) if (+t[p] > now - 20 * 6e4) return { p, t: t[p], live: +t[p] <= now }; }
+  return null;
+}
+// идёт ли время намаза: за 10 минут до и 20 минут после начала
+function prayerNow(now = Date.now()) { const n = nextPrayer(now); return n && +n.t - 10 * 6e4 <= now && now <= +n.t + 20 * 6e4 ? n : null; }
+// лучшее окно для зала сегодня: самый длинный промежуток между намазами, не короче часа
+function trainWindow(now = Date.now()) {
+  const t = ptDay(), pts = [+t.sunrise + 20 * 6e4, ...PR5.slice(1).map(p => +t[p]), new Date(dkey() + 'T23:00:00+05:00').getTime()];
+  let best = null;
+  for (let i = 0; i < pts.length - 1; i++) {
+    const a = Math.max(now, i == 0 ? pts[i] : pts[i] + 20 * 6e4), b = pts[i + 1] - 10 * 6e4;
+    if (b - a >= 60 * 6e4 && (!best || b - a > best.b - best.a)) best = { a, b };
+    if (best && i >= 0 && now < pts[i + 1] && b - a >= 75 * 6e4) break; // ближайшее хорошее окно важнее самого длинного
+  }
+  return best;
+}
+const inMin = ms => { const m = Math.round(ms / 6e4); return m < 60 ? `${m} ${t('мин')}` : `${Math.floor(m / 60)} ${t('ч')} ${m % 60 ? m % 60 + ' ' + t('мин') : ''}`.trim(); };
+function namazLine() {
+  if (!nmzOn()) return '';
+  const n = nextPrayer(); if (!n) return '';
+  const w = trainWindow();
+  return `<div class="nmz" data-a="namaz"><span class="cr">☾</span><div class="sp">${n.live ? t('Сейчас {p}, с {t}', { p: PRAYER_NAMES[n.p], t: hm(n.t) }) : t('{p} в {t} · через {d}', { p: PRAYER_NAMES[n.p], t: hm(n.t), d: inMin(+n.t - Date.now()) })}${w ? `<div class="xs mu">${t('Окно для зала: {a}-{b}', { a: hm(new Date(w.a)), b: hm(new Date(w.b)) })}</div>` : ''}</div>${IC.fwd}</div>`;
+}
+function ramadanInfo() {
+  try {
+    const f = new Intl.DateTimeFormat('en-u-ca-islamic-umalqura', { month: 'numeric', day: 'numeric' });
+    const part = d => Object.fromEntries(f.formatToParts(d).map(x => [x.type, x.value]));
+    const now = new Date(), p = part(now);
+    if (+p.month == 9) return { now: true, day: +p.day };
+    for (let i = 1; i < 400; i++) { const d = new Date(Date.now() + i * 864e5); if (+part(d).month == 9) return { now: false, in: i, start: d }; }
+  } catch { }
+  return null;
+}
+function namazSheet() {
+  const t = ptDay(), c = CITIES[P().city || 'almaty'] || CITIES.almaty, n = nextPrayer(), rm = ramadanInfo(), w = trainWindow();
+  sheet(`<h2>Время намаза</h2><div class="xs mu" style="margin:4px 0 12px">${c[0]} · сегодня · по методу ДУМК</div>
+    ${['fajr', 'sunrise', 'dhuhr', 'asr', 'maghrib', 'isha'].map(p => `<div class="li pt ${n && n.p == p ? 'on' : ''}"><div class="sp">${PRAYER_NAMES[p]}${p == 'fajr' && P().ramadan ? ' <span class="xs mu">· конец сухура</span>' : p == 'maghrib' && P().ramadan ? ' <span class="xs mu">· ифтар</span>' : ''}</div><b>${hm(t[p])}</b></div>`).join('')}
+    ${w ? `<div class="hint up" style="margin-top:12px">Лучшее окно для тренировки сегодня: ${hm(new Date(w.a))}-${hm(new Date(w.b))}. В это время не попадёт ни один намаз.</div>` : ''}
+    <div class="hint" style="margin-top:8px">Во время намаза тренировку не начинаю: спрошу, начать ли после. Если намаз наступит посреди тренировки - напомню заранее.</div>
+    ${rm ? `<div class="card"><h3>Рамадан</h3><div class="sm mu">${rm.now ? `Идёт ${rm.day}-й день Рамадана.` : `Начнётся примерно через ${rm.in} ${plural(rm.in, 'день', 'дня', 'дней')}, ${rm.start.toLocaleDateString('ru-RU', { day: 'numeric', month: 'long' })}. Точную дату объявит ДУМК.`}</div>
+      <div class="sm" style="margin-top:8px">В режиме Рамадана еда делится на сухур и ифтар, тренировка - за час до ифтара или через 1-2 часа после, а между ифтаром и сном я напомню про воду.</div>
+      <button class="b ${P().ramadan ? '' : 'p'} w" style="margin-top:10px" data-a="ramTog">${P().ramadan ? 'Выключить режим Рамадана' : 'Включить режим Рамадана'}</button></div>` : ''}
+    <label class="l">Город</label><select class="in" id="ncity" data-a2="setCity">${Object.entries(CITIES).map(([k, v]) => `<option value="${k}" ${(P().city || 'almaty') == k ? 'selected' : ''}>${v[0]}</option>`).join('')}</select>
+    <div class="xs mu" style="margin-top:10px">Время считается на телефоне по координатам города и совпадает с расписанием ДУМК с точностью до минуты. Сверяйся с мечетью своего района.</div>`);
+  const sel = $('#ncity'); if (sel) sel.onchange = async () => { await saveData({ city: sel.value }); closeSheet(true); render(); namazSheet(); };
+}
+async function saveData(patch) { const d = { ...P(), ...patch }; if (DEMO) { S.prof.data = d; return; } await DB.saveProfile(d); }
+function mealsList() { return (P().ramadan ? [['br', 'Сухур'], ['di', 'Ифтар'], ['sn', 'После ифтара'], ['lu', 'Днём']] : MEALS).map(([k, n]) => [k, t(n)]); }
+// мягкая проверка перед стартом тренировки
+const startW0 = startW;
+function startCheck(name, items, extra = {}) {
+  const n = nmzOn() && !extra.force && prayerNow();
+  if (!n) { startW0(name, items, extra); return true; }
+  S.pend = [name, items, extra];
+  sheet(`<h2>Сейчас ${PRAYER_NAMES[n.p]}</h2><div class="mu" style="margin:6px 0 14px">Намаз ${n.live ? 'начался' : 'начнётся'} в ${hm(n.t)}. Начнём тренировку после него? Ничего не потеряется.</div>
+    <button class="b p w" data-a="afterNamaz">Начну после намаза</button><button class="b g w" style="margin-top:8px" data-a="startAnyway">Всё равно начать</button>`);
+  return false;
+}
+function namazBanner() {
+  if (!nmzOn() || !S.w) return '';
+  const n = nextPrayer(), d = n ? +n.t - Date.now() : 1e9;
+  if (d > 15 * 6e4 || d < -20 * 6e4) return '';
+  return `<div class="nmz warn"><span class="cr">☾</span><div class="sp">${d > 0 ? `Через ${inMin(d)} ${PRAYER_NAMES[n.p]} (${hm(n.t)}). Доделай подход и сделай паузу` : `Время ${PRAYER_NAMES[n.p]}. Таймер подождёт`}</div></div>`;
+}
+
+// ---------- СЕЗОНЫ ----------
+// Сезон = календарный месяц. Очки сезона обнуляются 1-го числа, уровни мышц остаются.
+const MON = LANG != 'ru' ? MON_L[LANG] : ['Январь', 'Февраль', 'Март', 'Апрель', 'Май', 'Июнь', 'Июль', 'Август', 'Сентябрь', 'Октябрь', 'Ноябрь', 'Декабрь'];
+function seasonPts(mk = dkey().slice(0, 7)) {
+  const ws = S.works.filter(w => dkey(w.started_at).slice(0, 7) == mk), days = new Set(ws.map(w => dkey(w.started_at))).size;
+  const prs = ws.reduce((a, w) => a + (w.summary?.prs?.length || 0), 0), plan = +P().days || 3;
+  const wk = {}; for (const w of ws) { const d = new Date(dkey(w.started_at) + 'T12:00:00'), m = addDays(dkey(d), -((d.getDay() + 6) % 7)); wk[m] = (wk[m] || 0) + 1; }
+  const weeks = Object.values(wk).filter(n => n >= plan).length;
+  return { total: days * 10 + prs * 5 + weeks * 25, days, prs, weeks };
+}
+const seed = s => { let h = 2166136261; for (const c of s) h = Math.imul(h ^ c.charCodeAt(0), 16777619); return () => ((h = Math.imul(h ^ h >>> 15, 2246822507), h ^= h >>> 13, (h >>> 0) / 4294967296)); };
+function board(kind) {
+  const me = seasonPts().total, mk = dkey().slice(0, 7), r = seed(kind + mk);
+  const names = kind == 'gym' ? ['Арман', 'Данияр', 'Айгерим', 'Тимур', 'Нурсултан', 'Алия', 'Ерлан', 'Мадина', 'Бекзат', 'Санжар', 'Дана', 'Ильяс', 'Руслан', 'Асель'] : (S.friends?.length ? S.friends : ['Арман', 'Данияр', 'Айгерим', 'Тимур', 'Алия', 'Ерлан', 'Санжар']);
+  const day = new Date().getDate();
+  if (!DEMO) return [{ n: S.prof?.nick || 'Ты', pts: me, lv: heroLevel(), me: true, pl: 1 }]; // настоящий рейтинг друзей появится вместе с сервером
+  const K = kind == 'gym' ? [2.4, 2.1, 1.9, 1.7, 1.5, 1.35, 1.2, 1.1, 0.9, 0.8, 0.6, 0.5, 0.4, 0.3] : [1.6, 1.3, 0.9, 0.7, 0.6, 0.4, 0.3];
+  const base = Math.max(me, 20), list = names.map((n, i) => ({ n, pts: Math.round((K[i] ?? 0.3) * base * (0.95 + r() * 0.1)), lv: 4 + Math.floor(r() * 30) }));
+  list.push({ n: S.prof?.nick || 'Ты', pts: me, lv: heroLevel(), me: true });
+  return list.sort((a, b) => b.pts - a.pts).map((x, i) => ({ ...x, pl: i + 1 }));
+}
+function seasonCard() {
+  const d = new Date(), left = new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate() - d.getDate(), sp = seasonPts(), b = board('fr'), me = b.find(x => x.me);
+  return `<div class="season" data-a="season"><div class="sp"><small>${t('Сезон')} · ${MON[d.getMonth()]} · ${t('ещё {n} {w}', { n: left, w: LANG == 'en' ? (left == 1 ? 'day' : 'days') : plural(left, 'день', 'дня', 'дней') })}</small><b>${nf(sp.total)} <span>${t('очков')}</span></b><div class="xs mu">${t('{p} место из {n} среди друзей', { p: me.pl, n: b.length })}</div></div><div class="medal mt mt${me.pl == 1 ? 3 : me.pl == 2 ? 2 : me.pl == 3 ? 1 : 0}">${me.pl}</div></div>`;
+}
+function seasonSheet(kind = S.bkind || 'fr') {
+  S.bkind = kind;
+  const d = new Date(), sp = seasonPts(), b = board(kind), code = 'SH-' + String(S.user?.id || 'demo00').replace(/-/g, '').slice(0, 6).toUpperCase();
+  sheet(`<div class="row"><h2 class="sp">Сезон · ${MON[d.getMonth()]}</h2><span class="tag">${nf(sp.total)} очков</span></div>
+    <div class="modes seg st"><button class="chip ${kind == 'fr' ? 'on' : ''}" data-a="board" data-k="fr">${t('Друзья')}</button><button class="chip ${kind == 'gym' ? 'on' : ''}" data-a="board" data-k="gym">${t('Мой зал')}</button></div>
+    <div style="margin-top:10px">${b.slice(0, 10).map(x => `<div class="li lb ${x.me ? 'me' : ''}"><span class="pl ${x.pl <= 3 ? `mt mt${4 - x.pl}` : ''}">${x.pl}</span><div class="sp"><b>${esc(x.n)}</b><div class="xs mu">${x.lv} уровень</div></div><b>${nf(x.pts)}</b></div>`).join('')}
+    ${b.find(x => x.me).pl > 10 ? `<div class="li lb me"><span class="pl">${b.find(x => x.me).pl}</span><div class="sp"><b>Ты</b></div><b>${nf(sp.total)}</b></div>` : ''}</div>
+    <div class="card"><h3>Как набрать очки</h3>
+      <div class="li"><div class="sp">День с тренировкой</div><b>+10</b><span class="xs mu">${sp.days}</span></div>
+      <div class="li"><div class="sp">Личный рекорд</div><b>+5</b><span class="xs mu">${sp.prs}</span></div>
+      <div class="li"><div class="sp">Неделя по плану</div><b>+25</b><span class="xs mu">${sp.weeks}</span></div>
+      <div class="xs mu" style="margin-top:8px">Очки за стабильность и рост твоих же весов, а не за то, кто сильнее. Новичок может обогнать опытного. 1-го числа очки обнуляются, уровни мышц остаются.</div></div>
+    <div class="card"><h3>Награда</h3><div class="sm mu">Топ-3 среди друзей получают медаль сезона: золото, серебро или бронзу. Она остаётся на карточке героя навсегда.</div>
+      <div class="row" style="margin-top:10px;gap:8px">${[3, 2, 1].map((m, i) => `<div class="medal mt mt${m}">${i + 1}</div>`).join('')}<span class="sp"></span><span class="xs mu">Ноябрь: <b style="color:var(--tx)">серебро</b></span></div></div>
+    <div class="card"><h3>Позвать друга</h3><div class="sm mu" style="margin-bottom:8px">Твой код для друзей. Друг вводит его у себя - и вы в одном рейтинге.</div>
+      <div class="row"><div class="code sp">${code}</div><button class="b s" data-a="copyCode" data-k="${code}">Скопировать</button></div>
+      <div class="row" style="margin-top:8px"><input class="in sp" id="fcode" placeholder="Код друга, например SH-4F2A9C"><button class="b s" data-a="addFriend">Добавить</button></div></div>`);
+}
+
+// ---------- ПОДПИСКА И ЛИМИТ ТРЕНЕРА ----------
+const FREE_Q = 5;
+const isPro = () => !!(P().pro || LS.get('pro', null));
+const qUsed = () => LS.get('q_' + dkey(), 0);
+// пока оплаты нет, на живом сайте лимит не включаем: в демо показываем, как он будет работать
+const PAY_LIVE = false;
+const qLeft = () => isPro() || (!PAY_LIVE && !DEMO) ? Infinity : Math.max(0, FREE_Q - qUsed());
+function proSheet(why) {
+  sheet(`<div class="pro"><small>Superhero Pro</small><h2>${t('Тренер без ограничений')}</h2>
+    ${why ? `<div class="hint dn" style="margin:8px 0">${esc(why)}</div>` : ''}
+    <div class="li"><div class="sp">Вопросы ИИ-тренеру</div><span class="mu">${FREE_Q} в день</span><b>без лимита</b></div>
+    <div class="li"><div class="sp">Разбор еды по фото</div><span class="mu">есть</span><b>есть</b></div>
+    <div class="li"><div class="sp">Сезоны и рейтинг друзей</div><span class="mu">есть</span><b>есть</b></div>
+    <div class="li"><div class="sp">Медаль сезона на карточке</div><span class="mu">есть</span><b>есть</b></div>
+    <div class="price"><b>1 990 ₸</b><span>${t('в месяц')}</span></div>
+    <button class="b p w" data-a="buyPro">${t('Оформить Pro')}</button>
+    <div class="xs mu" style="text-align:center;margin-top:8px">Отмена в любой момент. Тренировки, питание и герой бесплатны всегда.</div>
+    <div class="card"><h3>${t('Есть код доступа?')}</h3><div class="row"><input class="in sp" id="pcode" placeholder="Код" autocapitalize="characters"><button class="b s" data-a="redeem">${t('Применить')}</button></div></div></div>`);
+}
+async function redeem(code) {
+  code = code.trim().toUpperCase(); if (!code) return;
+  if (DEMO) { if (code == 'SEMYA') { LS.set('pro', { src: 'code', at: Date.now() }); return true; } return false; }
+  try { const { data, error } = await sb.rpc('fit_redeem_code', { p_code: code }); if (error) throw error; if (data) { S.prof.data = { ...P(), pro: true }; return true; } return false; }
+  catch { toast('Коды доступа включатся после обновления сервера', 1); return null; }
+}
+function aiLimitNote() { return isPro() || qLeft() === Infinity ? (isPro() ? '<div class="xs mu" style="margin-top:6px">Pro: вопросов без лимита. Тренер не врач: при боли - к специалисту.</div>' : '<div class="xs mu" style="margin-top:6px">Тренер не врач: при боли - к специалисту.</div>') : isPro() ? '<div class="xs mu" style="margin-top:6px">Pro: вопросов без лимита. Тренер не врач: при боли - к специалисту.</div>' : `<div class="xs mu" style="margin-top:6px">${t('Осталось {n} из {m} вопросов сегодня', { n: qLeft(), m: FREE_Q })} · <button class="lnk" data-a="pro">${t('безлимит в Pro')}</button>. Тренер не врач: при боли - к специалисту.</div>`; }
+
+Object.assign(A, {
+  namaz() { namazSheet(); },
+  lang(el) { LS.set('lang', el.dataset.k); location.reload(); },
+  async ramTog() { await saveData({ ramadan: !P().ramadan }); closeSheet(true); render(); toast(P().ramadan ? 'Режим Рамадана включён' : 'Режим Рамадана выключен'); },
+  afterNamaz() { const n = prayerNow(); closeSheet(true); S.pend = null; toast(n ? `Хорошо. Жду тебя после ${PRAYER_NAMES[n.p]}` : 'Хорошо'); },
+  startAnyway() { closeSheet(true); const [a, b, c] = S.pend || []; S.pend = null; if (a) startW0(a, b, { ...c, force: true }); },
+  season() { seasonSheet(); },
+  board(el) { closeSheet(true); seasonSheet(el.dataset.k); },
+  copyCode(el) { try { navigator.clipboard.writeText(el.dataset.k); toast('Код скопирован'); } catch { toast(el.dataset.k); } },
+  addFriend() { const v = $('#fcode').value.trim().toUpperCase(); if (!/^SH-[0-9A-F]{6}$/.test(v)) return toast('Код выглядит как SH-4F2A9C', 1); if (!DEMO) return toast('Рейтинг друзей включится после обновления сервера', 1); S.friends = [...(S.friends || board('fr').filter(x => !x.me).map(x => x.n)), 'Друг ' + v.slice(3, 6)]; closeSheet(true); seasonSheet('fr'); toast('Друг добавлен'); },
+  pro() { proSheet(); },
+  buyPro() { toast('Оплата появится позже. Сейчас это предпросмотр'); },
+  async redeem() { const r = await redeem($('#pcode').value); if (r) { closeSheet(true); render(); toast('Pro включён. Спасибо!'); } else if (r === false) toast('Код не подошёл', 1); }
+});
 
 // ---------- запуск ----------
 async function boot() {
