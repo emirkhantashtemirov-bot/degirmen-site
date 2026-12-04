@@ -1,5 +1,6 @@
 User-agent: *
 Disallow: /jel/
+Disallow: /jel-test/
 Allow: /
 Disallow: /avto/
 Disallow: /glm/
