@@ -6,7 +6,13 @@ import android.app.Notification;
 import android.app.NotificationChannel;
 import android.app.NotificationManager;
 import android.app.PendingIntent;
+import android.content.ComponentName;
+import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.location.LocationManager;
+import android.os.PowerManager;
+import android.provider.Settings;
 import android.content.pm.PackageManager;
 import android.net.Uri;
 import android.os.Build;
@@ -24,6 +30,10 @@ import android.webkit.WebView;
 import android.webkit.WebViewClient;
 import androidx.core.content.FileProvider;
 import java.io.File;
+import java.io.FileInputStream;
+import java.nio.charset.StandardCharsets;
+import org.json.JSONArray;
+import org.json.JSONObject;
 
 // Superhero: открывает degirmen-navoi.kz/fit/ в своём окне на весь экран.
 // Чужие ссылки (Telegram, почта, другие сайты) уходят во внешние приложения.
@@ -82,11 +92,20 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
-        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS, Manifest.permission.CAMERA}, 1);
-        else if (checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED)
-            requestPermissions(new String[]{Manifest.permission.CAMERA}, 1);
-        if (b != null) web.restoreState(b); else web.loadUrl(HOME);
+        // при первом запуске сразу просим всё нужное: уведомления, камеру, геолокацию и шаги (шагомер включён по умолчанию)
+        java.util.ArrayList<String> need = new java.util.ArrayList<>();
+        if (Build.VERSION.SDK_INT >= 33) need.add(Manifest.permission.POST_NOTIFICATIONS);
+        need.add(Manifest.permission.CAMERA);
+        need.add(Manifest.permission.ACCESS_FINE_LOCATION);
+        need.add(Manifest.permission.ACCESS_COARSE_LOCATION);
+        if (Build.VERSION.SDK_INT >= 29) need.add(Manifest.permission.ACTIVITY_RECOGNITION);
+        java.util.ArrayList<String> ask = new java.util.ArrayList<>();
+        for (String p : need) if (checkSelfPermission(p) != PackageManager.PERMISSION_GRANTED) ask.add(p);
+        SharedPreferences first = getSharedPreferences("app", MODE_PRIVATE);
+        if (!ask.isEmpty() && !first.getBoolean("asked2", false)) { first.edit().putBoolean("asked2", true).apply(); requestPermissions(ask.toArray(new String[0]), 1); }
+        else if (TrackService.wanted(this)) TrackService.start(this);
+        String tab = getIntent() != null ? getIntent().getStringExtra("tab") : null;
+        if (b != null) web.restoreState(b); else web.loadUrl(tab != null ? HOME + "#" + tab : HOME);
     }
 
     @Override
@@ -100,6 +119,98 @@ public class MainActivity extends Activity {
         }
         fileCb.onReceiveValue(out);
         fileCb = null;
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
+        super.onRequestPermissionsResult(req, perms, res);
+        if (TrackService.wanted(this)) TrackService.poke(this);
+        js("perm");
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        if (TrackService.wanted(this)) TrackService.poke(this); // из открытого приложения служба получает доступ к геолокации и в фоне
+        js("resume");
+    }
+
+    @Override
+    protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        String tab = i.getStringExtra("tab");
+        if (tab != null && web != null) web.evaluateJavascript("window.shTrk&&shTrk('open','" + tab.replaceAll("[^a-z]", "") + "')", null);
+    }
+
+    private void js(String ev) {
+        if (web != null) web.post(() -> web.evaluateJavascript("window.shTrk&&shTrk('" + ev + "')", null));
+    }
+
+    // открыть первый экран настроек, который есть на этой прошивке
+    private boolean tryOpen(Intent... list) {
+        for (Intent i : list) {
+            try { i.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK); startActivity(i); return true; } catch (Exception e) { }
+        }
+        return false;
+    }
+    private static Intent comp(String pkg, String cls) { return new Intent().setComponent(new ComponentName(pkg, cls)); }
+    private Intent appDetails() { return new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + getPackageName())); }
+    static String maker() { return (Build.MANUFACTURER + " " + Build.BRAND).toLowerCase(); }
+
+    private boolean openAutostart() {
+        String m = maker();
+        if (m.contains("xiaomi") || m.contains("redmi") || m.contains("poco"))
+            return tryOpen(comp("com.miui.securitycenter", "com.miui.permcenter.autostart.AutoStartManagementActivity"), appDetails());
+        if (m.contains("honor"))
+            return tryOpen(comp("com.hihonor.systemmanager", "com.hihonor.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                    comp("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"), appDetails());
+        if (m.contains("huawei"))
+            return tryOpen(comp("com.huawei.systemmanager", "com.huawei.systemmanager.startupmgr.ui.StartupNormalAppListActivity"),
+                    comp("com.huawei.systemmanager", "com.huawei.systemmanager.optimize.process.ProtectActivity"),
+                    comp("com.huawei.systemmanager", "com.huawei.systemmanager.appcontrol.activity.StartupAppControlActivity"), appDetails());
+        if (m.contains("oppo") || m.contains("realme") || m.contains("oneplus"))
+            return tryOpen(comp("com.coloros.safecenter", "com.coloros.safecenter.permission.startup.StartupAppListActivity"),
+                    comp("com.coloros.safecenter", "com.coloros.safecenter.startupapp.StartupAppListActivity"),
+                    comp("com.oplus.safecenter", "com.oplus.safecenter.permission.startup.StartupAppListActivity"),
+                    comp("com.oppo.safe", "com.oppo.safe.permission.startup.StartupAppListActivity"), appDetails());
+        if (m.contains("vivo") || m.contains("iqoo"))
+            return tryOpen(comp("com.vivo.permissionmanager", "com.vivo.permissionmanager.activity.BgStartUpManagerActivity"),
+                    comp("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.BgStartUpManager"),
+                    comp("com.iqoo.secure", "com.iqoo.secure.ui.phoneoptimize.AddWhiteListActivity"), appDetails());
+        if (m.contains("meizu"))
+            return tryOpen(new Intent("com.meizu.safe.security.SHOW_APPSEC").putExtra("packageName", getPackageName()), appDetails());
+        if (m.contains("asus"))
+            return tryOpen(comp("com.asus.mobilemanager", "com.asus.mobilemanager.autostart.AutoStartActivity"), appDetails());
+        return tryOpen(appDetails());
+    }
+
+    // экран «экономия батареи» для приложения: «без ограничений»
+    private boolean openPower() {
+        String m = maker();
+        if (m.contains("xiaomi") || m.contains("redmi") || m.contains("poco"))
+            return tryOpen(comp("com.miui.powerkeeper", "com.miui.powerkeeper.ui.HiddenAppsConfigActivity").putExtra("package_name", getPackageName()).putExtra("package_label", "Superhero"), appDetails());
+        if (m.contains("huawei") || m.contains("honor"))
+            return tryOpen(comp("com.huawei.systemmanager", "com.huawei.systemmanager.power.ui.HwPowerManagerActivity"), appDetails());
+        if (m.contains("samsung"))
+            return tryOpen(comp("com.samsung.android.lool", "com.samsung.android.sm.ui.battery.BatteryActivity"), appDetails());
+        return tryOpen(appDetails());
+    }
+
+    private boolean openBattery() {
+        PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+        if (pm.isIgnoringBatteryOptimizations(getPackageName())) return openPower();
+        return tryOpen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())),
+                new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails());
+    }
+
+    private static String readFile(File f) {
+        if (!f.exists()) return "";
+        try (FileInputStream in = new FileInputStream(f)) {
+            byte[] b = new byte[(int) f.length()];
+            int n = 0, r;
+            while (n < b.length && (r = in.read(b, n, b.length - n)) > 0) n += r;
+            return new String(b, 0, n, StandardCharsets.UTF_8);
+        } catch (Exception e) { return ""; }
     }
 
     @Override
@@ -128,6 +239,124 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(Math.max(10, Math.min(ms, 1500)), VibrationEffect.DEFAULT_AMPLITUDE)); else v.vibrate(ms);
         }
         @JavascriptInterface
-        public String version() { return "1"; }
+        public String version() { return "2"; }
+
+        // ---------- шагомер и маршрут ----------
+        @JavascriptInterface
+        public String trkStatus() {
+            try {
+                Context c = MainActivity.this;
+                SharedPreferences p = TrackService.prefs(c);
+                String today = TrackService.day(System.currentTimeMillis());
+                boolean isToday = today.equals(p.getString("day", ""));
+                JSONObject o = new JSONObject();
+                o.put("v", 2);
+                o.put("run", TrackService.running);
+                o.put("gps", TrackService.gpsOn);
+                o.put("auto", p.getBoolean("auto", true));
+                o.put("manual", p.getBoolean("manual", false));
+                o.put("manualStart", p.getLong("manualStart", 0));
+                o.put("manualSeg", p.getInt("manualSeg", 0));
+                o.put("day", today);
+                o.put("steps", isToday ? p.getLong("steps", 0) : 0);
+                o.put("dist", isToday ? p.getFloat("dist", 0) : 0);
+                o.put("hw", p.getBoolean("hw", false));
+                o.put("maker", maker());
+                o.put("sdk", Build.VERSION.SDK_INT);
+                JSONObject pr = new JSONObject();
+                pr.put("loc", TrackService.has(c, Manifest.permission.ACCESS_FINE_LOCATION));
+                pr.put("coarse", TrackService.has(c, Manifest.permission.ACCESS_COARSE_LOCATION));
+                pr.put("bg", Build.VERSION.SDK_INT < 29 || TrackService.has(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION));
+                pr.put("act", Build.VERSION.SDK_INT < 29 || TrackService.has(c, Manifest.permission.ACTIVITY_RECOGNITION));
+                pr.put("notif", Build.VERSION.SDK_INT < 33 || TrackService.has(c, Manifest.permission.POST_NOTIFICATIONS));
+                o.put("perm", pr);
+                PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
+                o.put("batt", pm.isIgnoringBatteryOptimizations(getPackageName()));
+                LocationManager lm = (LocationManager) getSystemService(LOCATION_SERVICE);
+                boolean locOn = false;
+                try { locOn = lm.isProviderEnabled(LocationManager.GPS_PROVIDER) || lm.isProviderEnabled(LocationManager.NETWORK_PROVIDER); } catch (Exception e) { }
+                o.put("locOn", locOn);
+                o.put("autostartDone", getSharedPreferences("app", MODE_PRIVATE).getBoolean("autostart", false));
+                o.put("powerDone", getSharedPreferences("app", MODE_PRIVATE).getBoolean("power", false));
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        // шаги по часам и точки маршрута за день (CSV: время,шир,долг,точность,скорость,высота,отрезок,режим)
+        @JavascriptInterface
+        public String trkDay(String d) {
+            try {
+                if (d == null || !d.matches("\\d{4}-\\d{2}-\\d{2}")) return "{}";
+                SharedPreferences p = TrackService.prefs(MainActivity.this);
+                JSONObject o = new JSONObject();
+                o.put("day", d);
+                boolean isDay = d.equals(p.getString("day", ""));
+                o.put("steps", isDay ? p.getLong("steps", 0) : -1);
+                o.put("dist", isDay ? p.getFloat("dist", 0) : -1);
+                o.put("hours", p.getString("h_" + d, ""));
+                o.put("pts", readFile(new File(TrackService.dir(MainActivity.this), d + ".csv")));
+                return o.toString();
+            } catch (Exception e) { return "{}"; }
+        }
+
+        @JavascriptInterface
+        public String trkDays() {
+            JSONArray a = new JSONArray();
+            File[] fs = TrackService.dir(MainActivity.this).listFiles();
+            if (fs != null) for (File f : fs) if (f.getName().endsWith(".csv")) a.put(f.getName().replace(".csv", ""));
+            return a.toString();
+        }
+
+        @JavascriptInterface
+        public void trkAuto(boolean on) {
+            TrackService.prefs(MainActivity.this).edit().putBoolean("auto", on).apply();
+            if (on || TrackService.wanted(MainActivity.this)) TrackService.poke(MainActivity.this);
+        }
+
+        // прогулка по кнопке «Старт» (как в Strava): GPS включён всё время, даже если стоишь на светофоре
+        @JavascriptInterface
+        public String trkWalk(boolean on) {
+            SharedPreferences p = TrackService.prefs(MainActivity.this);
+            if (on) {
+                p.edit().putBoolean("manual", true).putLong("manualStart", System.currentTimeMillis()).putInt("manualSeg", p.getInt("seg", 0) + 1).apply();
+                TrackService.restartGps = true; // GPS перезапускается с новым номером отрезка
+                TrackService.poke(MainActivity.this);
+            } else {
+                p.edit().putBoolean("manual", false).apply();
+                TrackService.poke(MainActivity.this);
+            }
+            return trkStatus();
+        }
+
+        @JavascriptInterface
+        public void trkSetup(String json) {
+            try {
+                JSONObject o = new JSONObject(json);
+                TrackService.prefs(MainActivity.this).edit().putFloat("weight", (float) o.optDouble("weight", 75)).putFloat("height", (float) o.optDouble("height", 175)).apply();
+            } catch (Exception e) { }
+        }
+
+        @JavascriptInterface
+        public void trkPerm(String kind) {
+            runOnUiThread(() -> {
+                if ("loc".equals(kind)) requestPermissions(new String[]{Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION}, 2);
+                else if ("act".equals(kind) && Build.VERSION.SDK_INT >= 29) requestPermissions(new String[]{Manifest.permission.ACTIVITY_RECOGNITION}, 3);
+                else if ("notif".equals(kind) && Build.VERSION.SDK_INT >= 33) requestPermissions(new String[]{Manifest.permission.POST_NOTIFICATIONS}, 4);
+                else if ("bg".equals(kind) && Build.VERSION.SDK_INT >= 29)
+                    requestPermissions(new String[]{Manifest.permission.ACCESS_BACKGROUND_LOCATION}, 5); // на Android 11+ система сама откроет настройки: «Разрешить в любом режиме»
+            });
+        }
+
+        @JavascriptInterface
+        public boolean trkOpen(String kind) {
+            final boolean[] ok = {false};
+            SharedPreferences a = getSharedPreferences("app", MODE_PRIVATE);
+            if ("autostart".equals(kind)) { ok[0] = openAutostart(); a.edit().putBoolean("autostart", true).apply(); }
+            else if ("power".equals(kind)) { ok[0] = openPower(); a.edit().putBoolean("power", true).apply(); }
+            else if ("battery".equals(kind)) ok[0] = openBattery();
+            else if ("gps".equals(kind)) ok[0] = tryOpen(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS));
+            else if ("app".equals(kind)) ok[0] = tryOpen(appDetails());
+            return ok[0];
+        }
     }
 }
