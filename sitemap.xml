@@ -2,7 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://degirmen-navoi.kz/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <xhtml:link rel="alternate" hreflang="ru" href="https://degirmen-navoi.kz/"/>
     <xhtml:link rel="alternate" hreflang="kk" href="https://degirmen-navoi.kz/kk/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://degirmen-navoi.kz/en/"/>
@@ -11,7 +11,7 @@
   </url>
   <url>
     <loc>https://degirmen-navoi.kz/kk/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <xhtml:link rel="alternate" hreflang="ru" href="https://degirmen-navoi.kz/"/>
     <xhtml:link rel="alternate" hreflang="kk" href="https://degirmen-navoi.kz/kk/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://degirmen-navoi.kz/en/"/>
@@ -20,7 +20,7 @@
   </url>
   <url>
     <loc>https://degirmen-navoi.kz/en/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <xhtml:link rel="alternate" hreflang="ru" href="https://degirmen-navoi.kz/"/>
     <xhtml:link rel="alternate" hreflang="kk" href="https://degirmen-navoi.kz/kk/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://degirmen-navoi.kz/en/"/>
@@ -29,12 +29,12 @@
   </url>
   <url>
     <loc>https://degirmen-navoi.kz/zh/</loc>
-    <lastmod>2026-12-02</lastmod>
+    <lastmod>2026-12-06</lastmod>
     <xhtml:link rel="alternate" hreflang="ru" href="https://degirmen-navoi.kz/"/>
     <xhtml:link rel="alternate" hreflang="kk" href="https://degirmen-navoi.kz/kk/"/>
     <xhtml:link rel="alternate" hreflang="en" href="https://degirmen-navoi.kz/en/"/>
     <xhtml:link rel="alternate" hreflang="zh-Hans" href="https://degirmen-navoi.kz/zh/"/>
     <xhtml:link rel="alternate" hreflang="x-default" href="https://degirmen-navoi.kz/"/>
   </url>
-  <url><loc>https://degirmen-navoi.kz/brewsell/</loc><lastmod>2026-12-02</lastmod></url>
+  <url><loc>https://degirmen-navoi.kz/brewsell/</loc><lastmod>2026-12-06</lastmod></url>
 </urlset>

@@ -429,6 +429,7 @@ def jsonld(l, t):
         "@type": ["Restaurant", "CafeOrCoffeeShop"],
         "@id": BASE + "#place",
         "name": "Degirmen Navoi",
+        "alternateName": ALT_NAMES,
         "url": url,
         "inLanguage": HTML_LANG[l],
         "description": t['desc'],
@@ -461,7 +462,11 @@ def jsonld(l, t):
         "hiringOrganization": {"@type": "Organization", "name": "Degirmen Navoi", "sameAs": BASE},
         "jobLocation": {"@type": "Place", "address": {"@type": "PostalAddress", "streetAddress": "ул. Навои, 310А", "addressLocality": "Алматы", "addressCountry": "KZ"}},
     } for r, ds in t['jobs']]
-    return [biz] + jobs
+    site = {"@context": "https://schema.org", "@type": "WebSite", "@id": BASE + "#site",
+            "name": "Дегирмен Навои", "alternateName": ALT_NAMES, "url": BASE, "inLanguage": HTML_LANG[l]}
+    return [biz, site] + jobs
+
+ALT_NAMES = ["Дегирмен Навои", "Дегирмен", "Degirmen", "Değirmen Navoi", "Дегирмен на Навои", "Дегирмен Алматы"]
 
 def page(l):
     t = T[l]
