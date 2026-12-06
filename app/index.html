@@ -3340,11 +3340,20 @@ const top=()=>M.querySelector(':scope>.scr:not(.out)');
 const STANDALONE=navigator.standalone===true;
 // главный экран отъезжает под открытый, его анимации ставим на паузу (после того как переход закончился)
 // классы ставим прямо на #app и #bar, а не на body: так браузер пересчитывает стили двух элементов, а не всей страницы
+// Android (Chrome 120+): жест «назад» ловим через CloseWatcher, без лишней записи в истории. Иначе Chrome при свайпе назад
+// на секунду показывает свою заглушку (значок сайта на тёмном фоне) вместо меню. Где CloseWatcher нет - как раньше, через историю.
+let cw=null,cwUsed=false;
+function cwKill(){const w=cw;cw=null;if(w)try{w.destroy()}catch{}}
+function cwBack(){cw=null;
+ if(M2.querySelector('.shw:not(.out)')){cp();if(open)cwArm();return}
+ if(!open)return;fromPop=true;if(S.scr=='prod'&&typeof closeProd=='function')closeProd();else cl()}
+function cwArm(){if(cw)return true;try{cw=new CloseWatcher();cw.onclose=cwBack;return true}catch{cw=null;return false}}
+function cwOpen(){if(!('CloseWatcher' in window))return false;if(!cwArm())return false;cwUsed=true;return true}
 function sync(){const s=top(),now=!!s,w=!!s&&s.classList.contains('warm');
  AB().forEach(a=>{a.classList.toggle('ov',now);a.classList.toggle('ovw',w)});
  clearTimeout(pending);const amb=$('amb');if(now)pending=setTimeout(()=>{if(top()&&amb)amb.classList.add('pz')},480);else if(amb)amb.classList.remove('pz');
- if(now&&!open){open=true;try{history.pushState({dn:1},'')}catch{}}
- else if(!now&&open){open=false;if(fromPop)fromPop=false;else if(history.state&&history.state.dn){skipPop++;history.back()}}
+ if(now&&!open){open=true;if(!cwOpen())try{history.pushState({dn:1},'')}catch{}}
+ else if(!now&&open){open=false;if(cwUsed){cwUsed=false;fromPop=false;cwKill()}else if(fromPop)fromPop=false;else if(history.state&&history.state.dn){skipPop++;history.back()}}
  // первое открытие карточки товара: содержимое выезжает волной
  if(s&&s.dataset.n=='prod'&&!s.dataset.st&&nxMotion()){s.dataset.st=1;if(!S._stgDone){s.classList.add('stg');S._stgDone=1;setTimeout(()=>s.isConnected&&s.classList.remove('stg'),1300)}}
  if(!s)S._stgDone=0}
