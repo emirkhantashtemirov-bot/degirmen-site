@@ -21,6 +21,7 @@ import android.os.VibrationEffect;
 import android.os.Vibrator;
 import android.provider.MediaStore;
 import android.view.View;
+import android.view.WindowInsets;
 import android.webkit.JavascriptInterface;
 import android.webkit.ValueCallback;
 import android.webkit.WebChromeClient;
@@ -51,6 +52,16 @@ public class MainActivity extends Activity {
         web = new WebView(this);
         web.setBackgroundColor(0xFF07080D);
         setContentView(web);
+        // Android 15-16 рисует приложение под строкой состояния и кнопками: отодвигаем страницу от системных полос и клавиатуры
+        if (Build.VERSION.SDK_INT >= 30) {
+            getWindow().setDecorFitsSystemWindows(false);  // одинаково на всех версиях: отступы ставим сами
+            getWindow().getDecorView().setBackgroundColor(0xFF07080D);
+            web.setOnApplyWindowInsetsListener((v, ins) -> {
+                android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
+                v.setPadding(i.left, i.top, i.right, i.bottom);
+                return WindowInsets.CONSUMED;
+            });
+        }
         WebSettings s = web.getSettings();
         s.setJavaScriptEnabled(true);
         s.setDomStorageEnabled(true);
@@ -206,6 +217,8 @@ public class MainActivity extends Activity {
     private boolean openBattery() {
         PowerManager pm = (PowerManager) getSystemService(POWER_SERVICE);
         if (pm.isIgnoringBatteryOptimizations(getPackageName())) return openPower();
+        // в версии для Google Play нет разрешения на прямой запрос - открываем общий список настроек батареи
+        if ("play".equals(BuildConfig.STORE)) return tryOpen(new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails());
         return tryOpen(new Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:" + getPackageName())),
                 new Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS), appDetails());
     }
@@ -274,6 +287,7 @@ public class MainActivity extends Activity {
                 pr.put("loc", TrackService.has(c, Manifest.permission.ACCESS_FINE_LOCATION));
                 pr.put("coarse", TrackService.has(c, Manifest.permission.ACCESS_COARSE_LOCATION));
                 pr.put("bg", Build.VERSION.SDK_INT < 29 || TrackService.has(c, Manifest.permission.ACCESS_BACKGROUND_LOCATION));
+                o.put("store", BuildConfig.STORE);
                 pr.put("act", Build.VERSION.SDK_INT < 29 || TrackService.has(c, Manifest.permission.ACTIVITY_RECOGNITION));
                 pr.put("notif", Build.VERSION.SDK_INT < 33 || TrackService.has(c, Manifest.permission.POST_NOTIFICATIONS));
                 o.put("perm", pr);

@@ -3,14 +3,22 @@ plugins { id 'com.android.application' }
 def run = (System.getenv('GITHUB_RUN_NUMBER') ?: '1').toInteger()
 android {
     namespace 'kz.degirmen.superhero.app'
-    compileSdk 35
+    compileSdk 36
     defaultConfig {
         applicationId 'kz.degirmen.superhero.app'
         minSdk 24
-        targetSdk 35
+        targetSdk 36
         versionCode run
         versionName "1.1.${run}"
     }
+    // Две версии: site - для сайта (degirmen-navoi.kz/fit/superhero.apk, всё как раньше),
+    // play - для Google Play (без геолокации «всегда» и без запроса на отключение экономии батареи - их Play проверяет строже всего).
+    flavorDimensions 'store'
+    productFlavors {
+        site { dimension 'store'; buildConfigField 'String', 'STORE', '"site"' }
+        play { dimension 'store'; buildConfigField 'String', 'STORE', '"play"' }
+    }
+    buildFeatures { buildConfig true }
     signingConfigs {
         release {
             storeFile file(System.getenv('KS_PATH') ?: 'none.jks')
