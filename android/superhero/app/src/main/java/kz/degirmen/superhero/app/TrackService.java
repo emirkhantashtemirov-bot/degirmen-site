@@ -176,6 +176,7 @@ public class TrackService extends Service implements SensorEventListener, Locati
         long steps = sp.getLong("steps", 0);
         SharedPreferences.Editor ed = sp.edit();
         if (!today.equals(d)) {
+            if (!d.isEmpty()) ed.putLong("s_" + d, steps).putFloat("m_" + d, sp.getFloat("dist", 0)); // итог прошлого дня
             if (lastRaw >= 0 && raw >= lastRaw && !d.isEmpty()) {
                 // шаги с последнего замера до полуночи остаются в старом дне, новые - в новом
                 long delta = raw - lastRaw;
@@ -200,7 +201,9 @@ public class TrackService extends Service implements SensorEventListener, Locati
 
     private void addSteps(long n) {
         String today = day(System.currentTimeMillis());
-        if (!today.equals(sp.getString("day", ""))) sp.edit().putString("day", today).putLong("steps", 0).putFloat("dist", 0).apply();
+        String old = sp.getString("day", "");
+        if (!old.isEmpty() && !today.equals(old)) sp.edit().putLong("s_" + old, sp.getLong("steps", 0)).putFloat("m_" + old, sp.getFloat("dist", 0)).apply();
+        if (!today.equals(old)) sp.edit().putString("day", today).putLong("steps", 0).putFloat("dist", 0).apply();
         sp.edit().putLong("steps", sp.getLong("steps", 0) + n).apply();
         addHour(today, n);
         lastStepAt = System.currentTimeMillis();
@@ -322,7 +325,7 @@ public class TrackService extends Service implements SensorEventListener, Locati
         String lim = day(System.currentTimeMillis() - 45L * 86_400_000L);
         File[] fs = dir(this).listFiles();
         if (fs != null) for (File f : fs) if (f.getName().compareTo(lim) < 0) f.delete();
-        for (String k : sp.getAll().keySet()) if (k.startsWith("h_") && k.substring(2).compareTo(lim) < 0) sp.edit().remove(k).apply();
+        for (String k : sp.getAll().keySet()) if ((k.startsWith("h_") || k.startsWith("s_") || k.startsWith("m_")) && k.substring(2).compareTo(lim) < 0) sp.edit().remove(k).apply();
     }
 
     // смахнули приложение из недавних: на некоторых прошивках служба умирает вместе с ним - перезапускаемся через 5 секунд

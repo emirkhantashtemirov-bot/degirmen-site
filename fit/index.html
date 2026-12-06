@@ -360,11 +360,58 @@ input.in,select.in,textarea.in{background:#0f0d0c;border:1px solid var(--ln);bor
 .tapb .go{font:700 20px Manrope;color:var(--mu)}
 @keyframes tbIn{from{opacity:0;transform:translateY(8px) scale(.94)}to{opacity:1;transform:none}}
 @keyframes tbOut{to{opacity:0;transform:translateY(-4px) scale(.97)}}
+
+/* ===== ШАГИ ===== */
+.wtop{display:flex;align-items:center;gap:16px;margin-top:6px}
+.wring{flex:none;width:140px;height:140px}
+.wring .c span{display:block;margin-top:4px}
+.wring .c b{font:700 30px/1 var(--serif)}
+.wnums{flex:1;display:grid;gap:12px}
+.wnums div{border-top:1px solid var(--ln);padding-top:6px}
+.wnums b{display:block;font:700 22px/1.1 var(--serif)}
+.wnums span,.wgrid span{font-size:11px;color:var(--mu)}
+.wgo{width:100%;margin-top:14px;height:52px;font-size:16px;gap:8px}
+.wgo svg{width:22px;height:22px}
+.wlive{margin-top:14px;border:1px solid var(--ln);border-radius:16px;padding:14px;background:#1a1512}
+.wrec{width:10px;height:10px;border-radius:50%;background:var(--red);box-shadow:0 0 0 0 #e0533c88;animation:wpulse 1.6s infinite;margin-right:8px}
+@keyframes wpulse{70%{box-shadow:0 0 0 10px #e0533c00}100%{box-shadow:0 0 0 0 #e0533c00}}
+.wgrid{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:12px}
+.wgrid b{display:block;font:700 22px/1.1 var(--serif);font-variant-numeric:tabular-nums}
+.wmap{height:320px;margin:6px -2px 0;border-radius:14px;overflow:hidden;background:#141110;position:relative;z-index:0}
+.wmap .leaflet-tile-pane{filter:invert(1) hue-rotate(180deg) brightness(.78) contrast(.95) saturate(.3) sepia(.25)}
+.wmap .leaflet-container{background:#141110}
+.wmap .leaflet-control-attribution{background:#0a0908aa!important;color:#756b5f!important;font-size:9px}
+.wmap .leaflet-control-attribution a{color:#a89c8c!important}
+.wmap .empty{position:absolute;inset:0;display:flex;align-items:center;justify-content:center}
+.wdot{display:inline-block;width:7px;height:7px;border-radius:50%;background:var(--mu2);margin-right:5px;vertical-align:1px}
+.wdot.on{background:var(--grn);box-shadow:0 0 6px var(--grn)}
+.wbars{display:flex;align-items:flex-end;gap:2px;height:84px;margin-top:4px}
+.wbars i{flex:1;background:var(--c3);border-radius:2px 2px 0 0;min-height:2px}
+.wbars i.hi{background:var(--gold)}
+.wbars i.fu{opacity:.35}
+.wbl{display:flex;justify-content:space-between;font-size:10px;color:var(--mu2);margin-top:4px}
+.wk7{display:flex;gap:8px;height:110px;align-items:flex-end;position:relative;padding-bottom:18px}
+.wk7>b{position:absolute;left:0;right:0;border-top:1px dashed var(--mu2);margin-bottom:18px;transform:translateY(1px)}
+.wk7>div{flex:1;height:100%;display:flex;flex-direction:column;justify-content:flex-end;align-items:center;position:relative}
+.wk7>div i{width:100%;max-width:26px;background:var(--c3);border-radius:4px 4px 0 0}
+.wk7>div i.ok{background:var(--grn)}
+.wk7>div.on i{outline:1px solid var(--tx)}
+.wk7>div span{position:absolute;bottom:-17px;font-size:10px;color:var(--mu)}
+.wset .li{align-items:center}
+.wset .b.s{white-space:nowrap;flex:none}
+.wstat{margin-top:6px}
+.wstat b{font:700 26px/1.1 var(--serif)}
+.sw{flex:none;width:44px;height:26px;border-radius:13px;background:var(--c3);border:1px solid var(--ln);position:relative;transition:background .25s}
+.sw i{position:absolute;top:2px;left:2px;width:20px;height:20px;border-radius:50%;background:var(--mu);transition:transform .3s var(--spring),background .25s}
+.sw.on{background:var(--grn);border-color:var(--grn)}
+.sw.on i{transform:translateX(18px);background:#fff}
+.nav button span{white-space:nowrap}
+@media (max-width:380px){.nav button{font-size:9.5px}}
 </style>
 </head>
 <body>
 <div id="app"><div class="loader"><div class="spin"></div></div></div>
 <nav class="nav hide" id="nav"></nav>
-<script type="module" src="app.js?v=13"></script>
+<script type="module" src="app.js?v=14"></script>
 </body>
 </html>

@@ -74,6 +74,7 @@ const IC = {
   fwd: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
   cam: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/></svg>',
   share: '<svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v13M7 8l5-5 5 5M5 14v6h14v-6"/></svg>',
+  walk: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="13.5" cy="4" r="2"/><path d="M9 21l2.5-6 2.5 2v4M7 12l2.5-4 4 1 2.5 3.5 2.5 1"/><path d="M11.5 15l1-6"/></svg>',
   rot: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15.5-6.3L21 8M21 3v5h-5M21 12a9 9 0 0 1-15.5 6.3L3 16M3 21v-5h5"/></svg>'
 };
 
@@ -245,7 +246,10 @@ function needDeload() {
 }
 // питание
 function age() { return P().by ? new Date().getFullYear() - P().by : 25; }
-function targets() {
+function targets(k = dkey()) {
+  const r = targets0(); if (DEMO || S.user) { const b = walkBonus(k); if (b > 0) { r.kcal += b; r.c += Math.round(b / 4); r.walk = b; } } return r;
+}
+function targets0() {
   const d = P(), w = bw(), h = +d.height || 175, sex = d.sex == 'f' ? -161 : 5;
   const bmr = 10 * w + 6.25 * h - 5 * age() + sex;
   const days = +d.days || 3, act = days <= 1 ? 1.3 : days <= 3 ? 1.45 : days <= 5 ? 1.6 : 1.75;
@@ -344,7 +348,8 @@ function quests() {
   return [
     { i: '', t: `Проведи ${plan} тренировки`, v: n, max: plan },
     lag ? { i: '', t: `Подтяни отстающую: ${MN[lag.m]} - 8 подходов`, v: setsLag, max: 8 } : { i: '', t: 'Поставь личный рекорд', v: prs, max: 1 },
-    { i: '', t: 'Белок в норме 4 дня', v: pd, max: 4 }
+    { i: '', t: 'Белок в норме 4 дня', v: pd, max: 4 },
+    { i: '', t: `${nf(STEP_GOAL())} шагов - 5 дней`, v: stepDays(ws), max: 5 }
   ];
 }
 
@@ -400,7 +405,7 @@ function closeSheet(instant) {
 }
 
 // ---------- навигация ----------
-const TABS = [['hero', t('Герой'), IC.hero], ['train', t('Тренировка'), IC.dumb], ['food', t('Питание'), IC.food], ['prog', t('Прогресс'), IC.chart], ['coach', t('Тренер'), IC.ai]];
+const TABS = [['hero', t('Герой'), IC.hero], ['train', t('Тренировка'), IC.dumb], ['walk', t('Шаги'), IC.walk], ['food', t('Питание'), IC.food], ['prog', t('Прогресс'), IC.chart], ['coach', t('Тренер'), IC.ai]];
 function nav() {
   const n = $('#nav'); n.classList.remove('hide');
   if (!n.querySelector('.pill')) n.innerHTML = `<div><i class="pill"></i>${TABS.map(([k, l, i]) => `<button data-a="tab" data-k="${k}">${i}<span>${l}</span></button>`).join('')}</div>`;
@@ -412,16 +417,18 @@ function nav() {
 addEventListener('resize', () => { if (!$('#nav').classList.contains('hide')) nav(); });
 function render() {
   if (S.body3d && S.tab != 'hero') { S.body3d.dispose(); S.body3d = null; }
+  unmountWalk();
   const app = $('#app');
   if (!S.user && !DEMO) { $('#nav').classList.add('hide'); app.innerHTML = authHtml(); tgPrep(); return; }
   if (!P().weight) { $('#nav').classList.add('hide'); app.innerHTML = obHtml(); return; }
   nav();
-  const f = { hero: heroHtml, train: trainHtml, food: foodHtml, prog: progHtml, coach: coachHtml }[S.tab];
+  const f = { hero: heroHtml, train: trainHtml, walk: walkHtml, food: foodHtml, prog: progHtml, coach: coachHtml }[S.tab];
   app.innerHTML = f() + (S.q.length ? `<div class="off">Ждут отправки: ${S.q.length}. Отправлю, когда появится интернет</div>` : '');
   app.classList.remove('enter-r', 'enter-l');
   if (S.anim) { void app.offsetWidth; app.classList.add(S.anim); countUp(app); S.anim = null; }
   S.justDone = null;
   if (S.tab == 'hero') mountBody();
+  if (S.tab == 'walk') mountWalk();
   if (S.tab == 'coach') { const c = $('#chatEnd'); c && c.scrollIntoView(); }
 }
 
@@ -453,6 +460,7 @@ function heroHtml() {
     <div class="stat" data-a="tab" data-k="food"><b>${nf(df.kcal)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${nf(tg.kcal)}</span></b><span>${t('ккал сегодня')}</span><div class="bar gold" style="margin-top:8px"><i style="width:${Math.min(100, df.kcal / tg.kcal * 100)}%"></i></div></div>
     <div class="stat" data-a="tab" data-k="food"><b>${nf(df.p)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${tg.p} г</span></b><span>${t('белок')}</span><div class="bar grn" style="margin-top:8px"><i style="width:${Math.min(100, df.p / tg.p * 100)}%"></i></div></div>
   </div>
+  ${heroWalk()}
   ${seasonCard()}
   <div class="card"><h3>${t('Готовы к работе')}</h3>${ready.length ? `<div class="chips" style="flex-wrap:wrap">${ready.map(m => `<button class="chip" data-a="muscle" data-k="${m}">${MN[m]}</button>`).join('')}</div>` : `<div class="mu sm">${t('Все крупные мышцы ещё восстанавливаются. Отдых - тоже прокачка.')}</div>`}</div>
   ${lag.length ? `<div class="card"><h3>${t('Отстают')}</h3>${lag.map(l => `<div class="li" data-a="muscle" data-k="${l.m}"><span class="dot" style="background:var(--amb)"></span><div class="sp"><b>${MN[l.m]}</b><div class="xs mu">${esc(l.why)}</div></div>${IC.fwd}</div>`).join('')}</div>` : ''}
@@ -681,7 +689,7 @@ function ring(v, max, col, size = 118, sw = 11) {
   return `<svg width="${size}" height="${size}"><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="#2a2521" stroke-width="${sw}"/><circle cx="${size / 2}" cy="${size / 2}" r="${r}" fill="none" stroke="${v > max * 1.1 ? '#e0533c' : col}" stroke-width="${sw}" stroke-linecap="round" stroke-dasharray="${c * k} ${c}"/></svg>`;
 }
 function foodHtml() {
-  const tg = targets(), { L, t: tt } = dayFood(), today = S.fdate == dkey(), win = trainWin(S.fdate);
+  const tg = targets(S.fdate), { L, t: tt } = dayFood(), today = S.fdate == dkey(), win = trainWin(S.fdate);
   const left = { kcal: tg.kcal - tt.kcal, p: tg.p - tt.p };
   const hr = new Date().getHours();
   const dname = today ? t('Сегодня') : S.fdate == addDays(dkey(), -1) ? t('Вчера') : fdate(S.fdate);
@@ -692,7 +700,7 @@ function foodHtml() {
   return `<div class="top"><button class="ib" data-a="fday" data-d="-1">${IC.back}</button><h1 style="text-align:center">${dname}</h1><button class="ib" data-a="fday" data-d="1" ${today ? 'disabled style="opacity:.3"' : ''}>${IC.fwd}</button></div>
   <div class="card"><div class="rings"><div class="ring">${ring(tt.kcal, tg.kcal, '#d6c3a0')}<div class="c"><div><b data-cnt="${Math.max(0, Math.round(left.kcal))}">${nf(Math.max(0, left.kcal))}</b><span class="xs mu">${t(left.kcal >= 0 ? 'осталось ккал' : 'перебор')}</span></div></div></div>
     <div class="macro">${[[t('Белок'), tt.p, tg.p, '#8fae7e'], [t('Жиры'), tt.f, tg.f, '#d6c3a0'], [t('Углеводы'), tt.c, tg.c, '#cfc6b8']].map(([n, v, m, c]) => `<div><div class="row"><span class="sp">${n}</span><span class="xs mu">${nf(v)} / ${m} г</span></div><div class="bar" style="margin-top:4px"><i style="width:${Math.min(100, v / m * 100)}%;background:${c}"></i></div></div>`).join('')}</div></div>
-    <div class="xs mu" style="margin-top:10px">Норма ${nf(tg.kcal)} ккал · ${tg.src == 'real' ? 'по твоим реальным данным веса и еды' : 'по формуле, через 2-3 недели подстрою под тебя'} <button class="b s g" style="height:24px;padding:0 6px" data-a="howCalc">как считаем</button></div>
+    <div class="xs mu" style="margin-top:10px">Норма ${nf(tg.kcal)} ккал${tg.walk ? ` (+${nf(tg.walk)} за <span data-a="tab" data-k="walk" style="color:var(--gold);font-weight:700">ходьбу</span>)` : ''} · ${tg.src == 'real' ? 'по твоим реальным данным веса и еды' : 'по формуле, через 2-3 недели подстрою под тебя'} <button class="b s g" style="height:24px;padding:0 6px" data-a="howCalc">как считаем</button></div>
     ${rm ? `<div class="hint" style="margin-top:8px">${today ? `Сухур до ${hm(ptDay().fajr)}, ифтар в ${hm(ptDay().maghrib)}. ` : ''}Режим Рамадана: сухур ≈ ${nf(tg.kcal * 0.4)} ккал (белок ${Math.round(tg.p * 0.4)} г), ифтар и вечер ≈ ${nf(tg.kcal * 0.6)} ккал. Тренировку лучше за час до ифтара или через 1-2 часа после.</div>` : ''}
     ${eat}</div>
   ${sugarCard()}
@@ -1744,18 +1752,380 @@ Object.assign(A, {
 });
 
 // ---------- запуск ----------
+// ---------- ШАГИ И МАРШРУТЫ (как в Strava) ----------
+// В Android-приложении шаги и маршрут пишет служба в фоне (TrackService): GPS включается сам, когда человек идёт.
+// В браузере фон невозможен: маршрут пишется, только пока экран открыт (кнопка «Начать прогулку»).
+// Калории: чистый расход сверх покоя - ходьба ≈ 0,5 ккал на кг веса за км, бег ≈ 1 ккал на кг за км.
+const TILE = 'https://tile.openstreetmap.org/{z}/{x}/{y}.png'; // при большом числе пользователей заменить на платные карты (MapTiler, 2ГИС)
+const LEAF = 'https://cdn.jsdelivr.net/npm/leaflet@1.9.4/dist/';
+const STEP_GOAL = () => +P().stepGoal || 8000;
+const stride = () => (+P().height || 175) * 0.415 / 100; // длина шага, м
+const NAT = () => { try { return !!(window.SHApp && SHApp.trkStatus); } catch { return false; } };
+const OLDAPP = () => !!window.SHApp && !NAT();
+const W = { day: dkey(), rows: [], steps: {}, loaded: 0, st: null, sync: LS.get('wsync', {}), live: LS.get('wlive', null), map: null, lay: null, me: null, watch: null, wake: null, timer: 0, sel: null, demo: null };
+const CHINA = /xiaomi|redmi|poco|huawei|honor|oppo|realme|oneplus|vivo|iqoo|meizu/;
+function wStatus() { if (!NAT()) return null; try { W.st = JSON.parse(SHApp.trkStatus()); } catch { W.st = null; } return W.st; }
+function kmS(m) { return nf(m / 1000, m < 10000 ? 2 : 1); }
+function durS(s) { s = Math.round(s); const h = Math.floor(s / 3600), m = Math.floor(s % 3600 / 60), x = s % 60; return h ? `${h}:${String(m).padStart(2, '0')}:${String(x).padStart(2, '0')}` : `${m}:${String(x).padStart(2, '0')}`; }
+function paceS(m, s) { if (m < 50) return '-'; const p = s / (m / 1000); return `${Math.floor(p / 60)}:${String(Math.round(p % 60)).padStart(2, '0')}`; }
+function hav(a, b) { const R = 6371000, r = Math.PI / 180, dLa = (b[1] - a[1]) * r, dLo = (b[2] - a[2]) * r; const x = Math.sin(dLa / 2) ** 2 + Math.cos(a[1] * r) * Math.cos(b[1] * r) * Math.sin(dLo / 2) ** 2; return 2 * R * Math.asin(Math.sqrt(x)); }
+// калории за отрезок: бег от 7,5 км/ч
+function segKcal(dist, dur) { const v = dur > 0 ? dist / dur * 3.6 : 4.5; const run = v >= 7.5; return { kcal: bw() * dist / 1000 * (run ? 1 : 0.5), run, v }; }
+
+// точки из файла Android: время,шир,долг,точность,скорость,высота,отрезок,режим
+function parsePts(csv) {
+  const out = []; if (!csv) return out;
+  for (const l of csv.split('\n')) { const a = l.split(','); if (a.length < 8) continue; const p = [+a[0], +a[1], +a[2], +a[3], +a[4], +a[5], +a[6], a[7]]; if (p[1] && p[2]) out.push(p); }
+  return out.sort((a, b) => a[0] - b[0]);
+}
+// режем точки на отрезки: новый отрезок при новом включении GPS, паузе больше 3 мин или поездке на транспорте
+function segments(pts) {
+  const segs = []; let cur = null;
+  for (const p of pts) {
+    const prev = cur && cur.pts[cur.pts.length - 1];
+    if (prev) {
+      const d = hav(prev, p), dt = (p[0] - prev[0]) / 1000;
+      if (p[6] != prev[6] || p[7] != prev[7] || dt > 180) cur = null;
+      else if (dt > 0 && d / dt > 7) { cur.car = (cur.car || 0) + d; continue; } // быстрее 25 км/ч - транспорт, не считаем
+      else if (d < 2) continue;
+    }
+    if (!cur) { cur = { seg: p[6], mode: p[7], pts: [] }; segs.push(cur); }
+    cur.pts.push(p);
+  }
+  return segs.map(s => {
+    let dist = 0; for (let i = 1; i < s.pts.length; i++) dist += hav(s.pts[i - 1], s.pts[i]);
+    const t0 = s.pts[0][0], t1 = s.pts[s.pts.length - 1][0], dur = (t1 - t0) / 1000, k = segKcal(dist, dur);
+    return { id: `${dkey(t0)}-${s.mode}${s.seg}-${t0}`.slice(0, 60), d: dkey(t0), kind: s.mode == 'm' ? (k.run ? 'run' : 'walk') : k.run ? 'run' : 'auto', t0, t1, dur, dist, kcal: k.kcal, pts: s.pts, manual: s.mode == 'm' };
+  }).filter(s => s.manual ? s.dist >= 30 : s.dist >= 150 && s.dur >= 60); // мелочь по двору и шум GPS не считаем
+}
+// упрощение линии (Дуглас-Пекер) - на сервер уходит в 5-10 раз меньше точек
+function simplify(pts, tol = 4) {
+  if (pts.length < 3) return pts;
+  const lat0 = pts[0][1] * Math.PI / 180, kx = 111320 * Math.cos(lat0), ky = 110540;
+  const xy = pts.map(p => [p[2] * kx, p[1] * ky]), keep = new Uint8Array(pts.length); keep[0] = keep[pts.length - 1] = 1;
+  const st = [[0, pts.length - 1]];
+  while (st.length) {
+    const [a, b] = st.pop(); let md = 0, mi = -1; const [x1, y1] = xy[a], [x2, y2] = xy[b], L = Math.hypot(x2 - x1, y2 - y1) || 1;
+    for (let i = a + 1; i < b; i++) { const d = Math.abs((y2 - y1) * xy[i][0] - (x2 - x1) * xy[i][1] + x2 * y1 - y2 * x1) / L; if (d > md) { md = d; mi = i; } }
+    if (md > tol) { keep[mi] = 1; st.push([a, mi], [mi, b]); }
+  }
+  return pts.filter((p, i) => keep[i]);
+}
+const packPath = s => simplify(s.pts).map(p => [Math.round((p[0] - s.t0) / 1000), +p[1].toFixed(5), +p[2].toFixed(5)]);
+const unpack = r => (r.path || []).map(p => [new Date(r.started_at).getTime() + p[0] * 1000, p[1], p[2]]);
+
+// день: шаги, км, калории, отрезки
+function dayWalk(k = W.day) {
+  const c = W.cache?.[k]; if (c && Date.now() - c.at < 2500 && !W.live) return c.v;
+  const v = dayWalk0(k); (W.cache ||= {})[k] = { at: Date.now(), v }; return v;
+}
+function dayWalk0(k) {
+  let steps = 0, hours = null, segs = [], src = 'none';
+  const st = NAT() && k == dkey() ? wStatus() : null;
+  if (NAT()) {
+    try { const j = JSON.parse(SHApp.trkDay(k)); segs = segments(parsePts(j.pts)); if (j.steps >= 0) steps = j.steps; if (j.hours) hours = j.hours.split(',').map(Number); src = 'app'; } catch { }
+    if (st && k == dkey()) steps = st.steps;
+  }
+  const row = W.steps[k];
+  if (row && (!steps || src != 'app')) { steps = Math.max(steps, row.steps || 0); hours = hours || row.hours; }
+  // отрезки с сервера (с других устройств и из браузера), которых нет в телефоне
+  const have = new Set(segs.map(s => s.id));
+  for (const r of W.rows.filter(r => r.d == k && !have.has(r.id))) segs.push({ id: r.id, d: r.d, kind: r.kind, t0: new Date(r.started_at).getTime(), t1: new Date(r.ended_at).getTime(), dur: (new Date(r.ended_at) - new Date(r.started_at)) / 1000, dist: +r.dist_m, kcal: +r.kcal, pts: r.path ? unpack(r) : null, manual: r.kind != 'auto', srv: 1 });
+  if (W.live && dkey(W.live.t0) == k) { const lv = liveSeg(); if (lv) segs.push(lv); }
+  segs.sort((a, b) => a.t0 - b.t0);
+  const gps = segs.reduce((a, s) => a + s.dist, 0);
+  if (!steps) steps = Math.round(gps / stride());
+  const dist = Math.max(gps, steps * stride());
+  const kcal = segs.reduce((a, s) => a + s.kcal, 0) + Math.max(0, dist - gps) / 1000 * bw() * 0.5;
+  const mins = segs.reduce((a, s) => a + s.dur, 0) / 60;
+  return { k, steps, dist, kcal: Math.round(kcal), mins, segs, hours: hours && hours.length == 24 ? hours : null };
+}
+// прибавка к норме еды: в формулу уже заложены ~3000 шагов бытовой ходьбы; при норме «по реальным данным» - средние шаги за 2 недели
+function walkBonus(k = dkey()) {
+  if (P().walkAdd === false) return 0;
+  const d = dayWalk(k);
+  let base = 3000 * stride() / 1000 * bw() * 0.5;
+  if (targets0().src == 'real') { const ks = []; for (let i = 1; i <= 14; i++) { const r = W.steps[addDays(k, -i)]; if (r) ks.push(+r.kcal || 0); } if (ks.length >= 5) base = ks.reduce((a, b) => a + b, 0) / ks.length; }
+  return Math.max(0, Math.round(d.kcal - base));
+}
+
+// ---------- сервер ----------
+async function walkLoad(force) {
+  if (DEMO) { if (!W.demo) walkDemo(); return; }
+  if (!S.user || (!force && Date.now() - W.loaded < 60000)) return;
+  W.loaded = Date.now();
+  const since = addDays(dkey(), -60);
+  const [a, b] = await Promise.all([
+    sb.from('fit_walks').select('id,d,kind,started_at,ended_at,dist_m,steps,kcal,path,src').gte('d', addDays(dkey(), -21)).order('started_at'),
+    sb.from('fit_steps').select('d,steps,dist_m,kcal,hours').gte('d', since)
+  ]);
+  if (!a.error) W.rows = a.data || [];
+  W.cache = {};
+  if (!b.error) W.steps = Object.fromEntries((b.data || []).map(r => [r.d, r]));
+}
+// отправка дней из телефона на сервер (только изменившихся)
+async function walkSync() {
+  if (DEMO || !S.user || !navigator.onLine || W.syncing) return;
+  W.syncing = true;
+  try {
+    const days = NAT() ? JSON.parse(SHApp.trkDays() || '[]') : [];
+    if (!days.includes(dkey())) days.push(dkey());
+    for (const k of days.filter(k => k >= addDays(dkey(), -14))) {
+      const dw = dayWalk(k), sig = `${dw.steps}|${Math.round(dw.dist)}|${dw.segs.length}`;
+      if (W.sync[k] == sig) continue;
+      const own = dw.segs.filter(s => !s.srv && s.pts && !s.live);
+      if (own.length) {
+        const rows = own.map(s => ({ id: s.id, d: s.d, kind: s.kind, started_at: new Date(s.t0).toISOString(), ended_at: new Date(s.t1).toISOString(), dist_m: Math.round(s.dist), steps: Math.round(s.dist / stride()), kcal: Math.round(s.kcal), path: packPath(s), src: NAT() ? 'app' : 'web' }));
+        const { error } = await sb.from('fit_walks').upsert(rows, { onConflict: 'user_id,id' }); if (error) throw error;
+      }
+      if (dw.steps || dw.dist) {
+        const row = { d: k, steps: Math.min(200000, dw.steps), dist_m: Math.round(dw.dist), kcal: dw.kcal, hours: dw.hours || [], src: NAT() ? 'app' : 'web', updated_at: new Date().toISOString() };
+        const { error } = await sb.from('fit_steps').upsert(row, { onConflict: 'user_id,d' }); if (error) throw error;
+        W.steps[k] = row;
+      }
+      W.sync[k] = sig;
+    }
+    for (const k in W.sync) if (k < addDays(dkey(), -20)) delete W.sync[k];
+    LS.set('wsync', W.sync);
+  } catch (e) { console.warn('walkSync', e); }
+  W.syncing = false;
+}
+
+// ---------- запись в браузере (без приложения) ----------
+function liveSeg() {
+  const L = W.live; if (!L || L.pts.length < 1) return null;
+  let dist = 0; for (let i = 1; i < L.pts.length; i++) dist += hav(L.pts[i - 1], L.pts[i]);
+  const dur = (Date.now() - L.t0) / 1000, k = segKcal(dist, dur);
+  return { id: L.id, d: dkey(L.t0), kind: k.run ? 'run' : 'walk', t0: L.t0, t1: Date.now(), dur, dist, kcal: k.kcal, pts: L.pts, manual: true, live: 1 };
+}
+function webWatch(on) {
+  if (!navigator.geolocation) return;
+  if (on && W.watch == null) W.watch = navigator.geolocation.watchPosition(pos => {
+    const c = pos.coords, p = [Date.now(), c.latitude, c.longitude, Math.round(c.accuracy || 99), c.speed ?? -1, Math.round(c.altitude || 0), 1, 'm'];
+    W.me = p;
+    if (W.live && c.accuracy <= 50) { const l = W.live.pts[W.live.pts.length - 1]; const d = l ? hav(l, p) : 99, dt = l ? (p[0] - l[0]) / 1000 : 1; if (!l || (d >= Math.max(3, c.accuracy * 0.4) && d / Math.max(1, dt) < 7)) { W.live.pts.push(p); LS.set('wlive', W.live); } }
+    walkTick();
+  }, e => { if (e.code == 1) { W.denied = true; walkTick(); } }, { enableHighAccuracy: true, maximumAge: 3000, timeout: 20000 });
+  if (!on && W.watch != null) { navigator.geolocation.clearWatch(W.watch); W.watch = null; }
+}
+async function wakeOn(on) { try { if (on && 'wakeLock' in navigator && !W.wake) W.wake = await navigator.wakeLock.request('screen'); if (!on && W.wake) { W.wake.release(); W.wake = null; } } catch { } }
+document.addEventListener('visibilitychange', () => { if (document.visibilityState == 'visible' && W.live && !NAT()) { W.wake = null; wakeOn(true); } });
+
+// ---------- экран ----------
+function bars24(h) {
+  const mx = Math.max(500, ...h), nowH = new Date().getHours();
+  return `<div class="wbars">${h.map((v, i) => `<i style="height:${Math.max(2, v / mx * 100)}%" class="${v >= mx * 0.6 && v > 0 ? 'hi' : ''}${W.day == dkey() && i > nowH ? ' fu' : ''}" title="${i}:00 - ${nf(v)}"></i>`).join('')}</div><div class="wbl"><span>0</span><span>6</span><span>12</span><span>18</span><span>24</span></div>`;
+}
+function week7() {
+  const out = []; for (let i = 6; i >= 0; i--) { const k = addDays(W.day, -i); const s = k == dkey() || (NAT() && i < 45) ? dayWalk(k).steps : +(W.steps[k]?.steps || 0); out.push([k, s]); }
+  const mx = Math.max(STEP_GOAL(), ...out.map(x => x[1])), g = STEP_GOAL() / mx * 100;
+  return `<div class="wk7"><b style="bottom:${g}%"></b>${out.map(([k, s]) => `<div data-a="wDay" data-k="${k}" class="${k == W.day ? 'on' : ''}"><i style="height:${Math.max(2, s / mx * 100)}%" class="${s >= STEP_GOAL() ? 'ok' : ''}"></i><span>${new Date(k + 'T12:00').toLocaleDateString('ru-RU', { weekday: 'short' })}</span></div>`).join('')}</div>`;
+}
+function setupItems() {
+  const s = W.st; if (!s) return [];
+  const p = s.perm || {}, cn = CHINA.test(s.maker || '');
+  const it = [];
+  if (!p.loc && !p.coarse) it.push(['loc', 'Доступ к геолокации', 'Без него маршрут не пишется', 'Разрешить']);
+  else if (!p.loc) it.push(['loc', 'Точная геолокация', 'Сейчас доступ только к примерному месту - маршрут будет кривой', 'Включить']);
+  if (s.locOn === false) it.push(['gps', 'Геолокация в телефоне выключена', 'Включи её в шторке или в настройках', 'Открыть']);
+  if (!p.act) it.push(['act', 'Физическая активность', 'Нужна, чтобы считать шаги датчиком телефона (почти без расхода батареи)', 'Разрешить']);
+  if (!p.bg) it.push(['bg', 'Геолокация «всегда»', 'Чтобы маршрут писался после перезагрузки и без открытия приложения. Выбери «Разрешить в любом режиме»', 'Настроить']);
+  if (!p.notif) it.push(['notif', 'Уведомления', 'Шагомер работает через постоянное уведомление, без него Android может его закрыть', 'Разрешить']);
+  if (!s.batt) it.push(['battery', 'Батарея без ограничений', 'Иначе телефон «усыпит» шагомер через несколько минут', 'Снять']);
+  if (cn && !s.autostartDone) it.push(['autostart', 'Автозапуск', /xiaomi|redmi|poco/.test(s.maker) ? 'Xiaomi: включи Superhero в списке «Автозапуск»' : /huawei|honor/.test(s.maker) ? 'Huawei/Honor: «Запуск приложений» → Superhero → вручную, включи все три переключателя' : /vivo|iqoo/.test(s.maker) ? 'Vivo: «Фоновый запуск» / «Автозапуск» → Superhero' : 'Oppo/Realme: «Автозапуск» → Superhero', 'Открыть']);
+  if (cn && /xiaomi|redmi|poco|huawei|honor/.test(s.maker) && !s.powerDone) it.push(['power', 'Экономия энергии', /xiaomi|redmi|poco/.test(s.maker) ? 'Xiaomi: «Контроль активности» → «Нет ограничений»' : 'Huawei: «Батарея» → «Запуск приложений» → Superhero', 'Открыть']);
+  return it;
+}
+function walkHtml() {
+  const today = W.day == dkey(), dw = dayWalk(), goal = STEP_GOAL(), st = NAT() ? (W.st || wStatus()) : null;
+  const dname = today ? t('Сегодня') : W.day == addDays(dkey(), -1) ? t('Вчера') : fdate(W.day + 'T12:00');
+  const live = W.live ? liveSeg() : null, manual = st?.manual;
+  const setup = setupItems(), cn = st && CHINA.test(st.maker || '');
+  const bonus = today ? walkBonus() : 0;
+  const ring2 = `<div class="ring wring">${ring(Math.min(dw.steps, goal), goal, dw.steps >= goal ? '#8fae7e' : '#d6c3a0', 140, 9)}<div class="c"><div><b id="wSteps">${nf(dw.steps)}</b><span class="xs mu">${t('из {n} шагов', { n: nf(goal) })}</span></div></div></div>`;
+  let liveBox = '';
+  if (today && (manual || live)) {
+    const seg = manual ? dw.segs.filter(s => s.manual && s.t0 >= st.manualStart - 5000).reduce((a, s) => ({ dist: a.dist + s.dist, kcal: a.kcal + s.kcal }), { dist: 0, kcal: 0 }) : live;
+    const t0 = manual ? st.manualStart : W.live.t0, dur = (Date.now() - t0) / 1000;
+    liveBox = `<div class="wlive"><div class="row"><span class="wrec"></span><b class="sp">${t('Прогулка идёт')}</b><span class="xs mu">${new Date(t0).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span></div>
+      <div class="wgrid"><div><b id="wlT">${durS(dur)}</b><span>${t('время')}</span></div><div><b id="wlD">${kmS(seg?.dist || 0)}</b><span>${t('км')}</span></div><div><b id="wlP">${paceS(seg?.dist || 0, dur)}</b><span>${t('мин/км')}</span></div><div><b id="wlK">${nf(seg?.kcal || 0)}</b><span>${t('ккал')}</span></div></div>
+      <button class="b p" style="width:100%;margin-top:10px" data-a="wStop">${t('Завершить')}</button></div>`;
+  }
+  return `<div class="top"><button class="ib" data-a="wDayN" data-d="-1">${IC.back}</button><h1 style="text-align:center">${dname}</h1><button class="ib" data-a="wDayN" data-d="1" ${today ? 'disabled style="opacity:.3"' : ''}>${IC.fwd}</button></div>
+  ${OLDAPP() ? `<div class="hint dn">${t('Обнови приложение Superhero: в новой версии шаги и маршрут пишутся в фоне.')} <a href="superhero.apk" style="font-weight:700">${t('Скачать')}</a></div>` : ''}
+  <div class="wtop">${ring2}<div class="wnums"><div><b id="wKm">${kmS(dw.dist)}</b><span>${t('км')}</span></div><div><b id="wKc">${nf(dw.kcal)}</b><span>${t('ккал сожжено')}</span></div><div><b>${nf(dw.mins)}</b><span>${t('мин в пути')}</span></div></div></div>
+  ${today && bonus > 0 ? `<div class="hint up" style="margin-top:10px">${t('Норма еды на сегодня выросла на {n} ккал за ходьбу', { n: nf(bonus) })}</div>` : ''}
+  ${liveBox || (today ? `<button class="b p wgo" data-a="wGo">${IC.walk} ${t('Начать прогулку')}</button>` : '')}
+  ${setup.length ? `<div class="card wset"><div class="row"><h3 class="sp">${t('Настрой шагомер')}</h3><span class="tag">${setup.length}</span></div><div class="xs mu" style="margin-bottom:6px">${cn ? t('На твоём телефоне система сама закрывает фоновые приложения. Пройди эти шаги один раз - и шаги будут считаться весь день.') : t('Один раз - и шаги будут считаться весь день.')}</div>
+    ${setup.map(([k, n, d, b]) => `<div class="li"><div class="sp"><b class="sm">${n}</b><div class="xs mu">${d}</div></div><button class="b s v" data-a="wFix" data-k="${k}">${b}</button></div>`).join('')}
+    ${cn ? `<div class="xs mu" style="margin-top:8px">${t('Ещё совет: открой недавние приложения, потяни карточку Superhero вниз и нажми на замок - так система её не закроет.')}</div>` : ''}</div>` : ''}
+  <div class="card" style="padding-bottom:0"><div class="row"><h3 class="sp">${t('Маршрут')}</h3>${st ? `<span class="xs mu">${st.gps ? `<span class="wdot on"></span>${t('GPS пишет')}` : st.run ? `<span class="wdot"></span>${t('ждёт движения')}` : t('выключен')}</span>` : ''}</div>
+    <div id="wmap" class="wmap">${dw.segs.length || today ? '' : `<div class="empty sm">${t('В этот день маршрутов нет')}</div>`}</div></div>
+  ${dw.segs.length ? `<div class="card"><h3>${t('Прогулки')}</h3>${dw.segs.slice().reverse().map(s => `<div class="li" data-a="wSeg" data-k="${esc(s.id)}"><span class="dot" style="background:${s.kind == 'run' ? 'var(--red)' : 'var(--gold)'}"></span><div class="sp"><b class="sm">${s.kind == 'run' ? t('Бег') : s.manual ? t('Прогулка') : t('Ходьба')} · ${kmS(s.dist)} ${t('км')}</b><div class="xs mu">${new Date(s.t0).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}-${new Date(s.t1).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} · ${durS(s.dur)} · ${paceS(s.dist, s.dur)} ${t('мин/км')}</div></div><span class="k">${nf(s.kcal)}</span></div>`).join('')}</div>` : ''}
+  ${dw.hours ? `<div class="card"><h3>${t('Когда ходил')}</h3>${bars24(dw.hours)}</div>` : ''}
+  <div class="card"><h3>${t('Неделя')}</h3>${week7()}</div>
+  <div class="card"><h3>${t('Настройки')}</h3>
+    ${NAT() ? `<div class="li" data-a="wAuto"><div class="sp"><b class="sm">${t('Шагомер в фоне')}</b><div class="xs mu">${t('Считает шаги весь день, GPS включается сам, когда идёшь')}</div></div><span class="sw ${st?.auto ? 'on' : ''}"><i></i></span></div>` : `<div class="hint">${t('В браузере маршрут пишется, только пока экран открыт. Для фона установи Android-приложение.')} <a href="superhero.apk" style="font-weight:700">${t('Скачать')}</a></div>`}
+    <div class="li" data-a="wAdd"><div class="sp"><b class="sm">${t('Прибавлять к норме еды')}</b><div class="xs mu">${t('Прошёл больше обычного - можно больше съесть')}</div></div><span class="sw ${P().walkAdd !== false ? 'on' : ''}"><i></i></span></div>
+    <div class="li" data-a="wGoal"><div class="sp"><b class="sm">${t('Цель шагов в день')}</b></div><b>${nf(goal)}</b></div>
+    <div class="xs mu" style="margin-top:8px">${t('Калории: ходьба ≈ 0,5 ккал на кг веса за км, бег ≈ 1 ккал. Считаем только то, что сверх расхода в покое. Маршруты видишь только ты.')}</div></div>`;
+}
+
+async function loadLeaflet() {
+  if (window.L) return window.L;
+  if (!W.lp) W.lp = new Promise((ok, no) => {
+    const c = document.createElement('link'); c.rel = 'stylesheet'; c.href = LEAF + 'leaflet.css'; document.head.appendChild(c);
+    const s = document.createElement('script'); s.src = LEAF + 'leaflet.js'; s.onload = () => ok(window.L); s.onerror = no; document.head.appendChild(s);
+  });
+  return W.lp;
+}
+function unmountWalk() { if (W.map) { try { W.map.remove(); } catch { } W.map = null; W.lay = null; } clearInterval(W.timer); W.timer = 0; if (!W.live) webWatch(false); }
+async function mountWalk() {
+  const el = $('#wmap'); if (!el) return;
+  if (!NAT() && W.day == dkey()) webWatch(true); // в браузере показываем, где ты сейчас
+  try { await loadLeaflet(); } catch { el.innerHTML = `<div class="empty sm">${t('Карта не загрузилась, нет интернета')}</div>`; return; }
+  if (!$('#wmap') || S.tab != 'walk') return;
+  if (W.map) { try { W.map.remove(); } catch { } }
+  const L = window.L;
+  W.map = L.map(el, { zoomControl: false, attributionControl: true, preferCanvas: true }).setView([43.238, 76.889], 13);
+  W.map.attributionControl.setPrefix('');
+  L.tileLayer(TILE, { maxZoom: 19, attribution: '© OpenStreetMap' }).addTo(W.map);
+  W.lay = L.layerGroup().addTo(W.map);
+  drawRoute(true);
+  clearInterval(W.timer); W.timer = setInterval(walkTick, 5000);
+}
+function drawRoute(fit) {
+  const L = window.L; if (!W.map || !L) return;
+  W.lay.clearLayers();
+  const dw = dayWalk(), all = [];
+  for (const s of dw.segs) {
+    if (!s.pts || s.pts.length < 2) continue;
+    const ll = s.pts.map(p => [p[1], p[2]]); all.push(...ll);
+    const col = s.kind == 'run' ? '#e0533c' : '#d6c3a0', on = !W.sel || W.sel == s.id;
+    L.polyline(ll, { color: '#000', weight: 7, opacity: on ? .35 : .1 }).addTo(W.lay);
+    L.polyline(ll, { color: col, weight: on ? 4 : 3, opacity: on ? 1 : .35, lineJoin: 'round' }).addTo(W.lay);
+    if (on) { L.circleMarker(ll[0], { radius: 5, color: '#0a0908', weight: 2, fillColor: '#8fae7e', fillOpacity: 1 }).addTo(W.lay); if (!s.live) L.circleMarker(ll[ll.length - 1], { radius: 5, color: '#0a0908', weight: 2, fillColor: col, fillOpacity: 1 }).addTo(W.lay); }
+  }
+  let me = null;
+  if (W.day == dkey()) { const last = W.me || (dw.segs.length && dw.segs[dw.segs.length - 1].pts?.slice(-1)[0]); if (last && Date.now() - last[0] < 10 * 6e4) me = [last[1], last[2]]; }
+  if (me) { L.circleMarker(me, { radius: 14, stroke: false, fillColor: '#d6c3a0', fillOpacity: .18 }).addTo(W.lay); L.circleMarker(me, { radius: 6, color: '#0a0908', weight: 2, fillColor: '#f5f0e8', fillOpacity: 1 }).addTo(W.lay); }
+  if (fit) {
+    const sel = W.sel && dw.segs.find(s => s.id == W.sel)?.pts;
+    const pts = sel ? sel.map(p => [p[1], p[2]]) : all.length ? all : me ? [me] : null;
+    if (pts && pts.length > 1) W.map.fitBounds(pts, { padding: [24, 24], maxZoom: 17 }); else if (pts) W.map.setView(pts[0], 16);
+  }
+}
+// раз в 5 секунд обновляем цифры и линию без перерисовки экрана
+function walkTick() {
+  if (S.tab != 'walk' || !$('#wmap')) return;
+  const before = W.st ? `${W.st.manual}|${W.st.gps}|${JSON.stringify(W.st.perm)}|${W.st.batt}|${W.st.locOn}` : '';
+  if (NAT()) wStatus();
+  const after = W.st ? `${W.st.manual}|${W.st.gps}|${JSON.stringify(W.st.perm)}|${W.st.batt}|${W.st.locOn}` : '';
+  if (before != after) { const y = scrollY; render(); scrollTo(0, y); return; }
+  const dw = dayWalk(), set = (id, v) => { const e = $('#' + id); if (e) e.textContent = v; };
+  set('wSteps', nf(dw.steps)); set('wKm', kmS(dw.dist)); set('wKc', nf(dw.kcal));
+  const st = W.st;
+  if (W.live || st?.manual) {
+    const t0 = st?.manual ? st.manualStart : W.live.t0, dur = (Date.now() - t0) / 1000;
+    const seg = st?.manual ? dw.segs.filter(s => s.manual && s.t0 >= t0 - 5000).reduce((a, s) => ({ dist: a.dist + s.dist, kcal: a.kcal + s.kcal }), { dist: 0, kcal: 0 }) : liveSeg() || { dist: 0, kcal: 0 };
+    set('wlT', durS(dur)); set('wlD', kmS(seg.dist)); set('wlP', paceS(seg.dist, dur)); set('wlK', nf(seg.kcal));
+  }
+  drawRoute(!!(W.live || st?.manual));
+}
+
+// ---------- действия ----------
+A.wDay = el => { W.day = el.dataset.k; W.sel = null; render(); };
+A.wDayN = el => { const k = addDays(W.day, +el.dataset.d); if (k > dkey()) return; W.day = k; W.sel = null; render(); };
+A.wSeg = el => { W.sel = W.sel == el.dataset.k ? null : el.dataset.k; drawRoute(true); $('#wmap')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+A.wGo = async () => {
+  vib(20); W.cache = {};
+  if (NAT()) {
+    const s = W.st || wStatus();
+    if (!s?.perm?.loc && !s?.perm?.coarse) { SHApp.trkPerm('loc'); return toast(t('Разреши геолокацию и нажми ещё раз')); }
+    try { SHApp.trkSetup(JSON.stringify({ weight: bw(), height: +P().height || 175 })); W.st = JSON.parse(SHApp.trkWalk(true)); } catch { }
+    toast(t('Прогулка началась. Можно убрать телефон в карман'));
+  } else {
+    if (!navigator.geolocation) return toast(t('Браузер не умеет геолокацию'), 1);
+    W.live = { id: `${dkey()}-w-${Date.now()}`, t0: Date.now(), pts: [] }; LS.set('wlive', W.live);
+    webWatch(true); wakeOn(true);
+    toast(t('Прогулка началась. Не закрывай экран - в браузере запись идёт, только пока он открыт'));
+  }
+  render();
+};
+A.wStop = async () => {
+  vib([30, 40, 30]); W.cache = {};
+  if (NAT()) { try { W.st = JSON.parse(SHApp.trkWalk(false)); } catch { } }
+  else if (W.live) {
+    const s = liveSeg(); W.live = null; LS.set('wlive', null); wakeOn(false);
+    if (s && s.dist >= 30 && !DEMO && S.user) { try { const { error } = await sb.from('fit_walks').upsert({ id: s.id, d: s.d, kind: s.kind, started_at: new Date(s.t0).toISOString(), ended_at: new Date(s.t1).toISOString(), dist_m: Math.round(s.dist), steps: Math.round(s.dist / stride()), kcal: Math.round(s.kcal), path: packPath(s), src: 'web' }, { onConflict: 'user_id,id' }); if (error) throw error; await walkLoad(true); } catch (e) { toast(t('Не сохранилось, проверь интернет'), 1); } }
+    else if (s && DEMO) W.rows.push({ id: s.id, d: s.d, kind: s.kind, started_at: new Date(s.t0).toISOString(), ended_at: new Date(s.t1).toISOString(), dist_m: s.dist, kcal: s.kcal, path: packPath(s) });
+  }
+  const dw = dayWalk(), last = dw.segs.filter(s => s.manual).slice(-1)[0];
+  if (last) toast(`${t('Готово')}: ${kmS(last.dist)} ${t('км')} · ${nf(last.kcal)} ${t('ккал')}`); else toast(t('Прогулка завершена'));
+  render(); walkSync();
+};
+A.wFix = el => {
+  const k = el.dataset.k;
+  if (['loc', 'act', 'bg', 'notif'].includes(k)) SHApp.trkPerm(k);
+  else SHApp.trkOpen(k);
+  if (k == 'bg') toast(t('Выбери «Разрешить в любом режиме»'));
+  if (k == 'autostart' || k == 'power') setTimeout(() => { wStatus(); }, 800);
+};
+A.wAuto = () => { const on = !(W.st?.auto); SHApp.trkAuto(on); setTimeout(() => { wStatus(); render(); }, 400); toast(on ? t('Шагомер включён') : t('Шагомер выключен')); };
+A.wAdd = async () => { await saveData({ walkAdd: P().walkAdd === false }); render(); };
+A.wGoal = () => {
+  sheet(`<h2>${t('Цель шагов в день')}</h2><div class="chips" style="flex-wrap:wrap;margin:12px 0">${[5000, 6000, 8000, 10000, 12000, 15000].map(n => `<button class="chip ${STEP_GOAL() == n ? 'on' : ''}" data-a="wGoalSet" data-k="${n}">${nf(n)}</button>`).join('')}</div><div class="xs mu">${t('Для похудения хорошо 8-10 тысяч, для здоровья - от 7 тысяч.')}</div>`);
+};
+A.wGoalSet = async el => { await saveData({ stepGoal: +el.dataset.k }); closeSheet(true); render(); };
+
+// события из Android-приложения: вернулись в приложение, дали разрешение, нажали на уведомление
+window.shTrk = (ev, arg) => {
+  if (ev == 'open' && arg) { if (S.tab != arg) { S.tab = arg; closeSheet(true); render(); } return; }
+  wStatus();
+  if (S.tab == 'walk') { const y = scrollY; render(); scrollTo(0, y); }
+  walkSync();
+};
+// обычная синхронизация: при открытии и раз в 2 минуты, пока приложение на экране
+setInterval(() => { if (document.visibilityState == 'visible') walkSync(); }, 120000);
+document.addEventListener('visibilitychange', () => { if (document.visibilityState == 'visible') { walkLoad().then(walkSync).catch(() => { }); } });
+if (W.live && !NAT()) { webWatch(true); wakeOn(true); } // запись в браузере продолжается после перезагрузки страницы
+
+// демо: выдуманный маршрут у Навои
+function walkDemo() {
+  const t0 = new Date(); t0.setHours(Math.max(8, t0.getHours() - 3), 10, 0, 0);
+  const pts = []; let la = 43.2153, lo = 76.8705;
+  for (let i = 0; i < 160; i++) { const a = i / 160 * Math.PI * 2; la = 43.2153 + Math.sin(a) * 0.0065 + Math.sin(a * 5) * 0.0004; lo = 76.8705 + Math.cos(a) * 0.009 - 0.009; pts.push([+t0 + i * 15000, la, lo]); }
+  const r = { id: dkey() + '-demo', d: dkey(), kind: 'walk', started_at: new Date(t0).toISOString(), ended_at: new Date(+t0 + 159 * 15000).toISOString(), dist_m: 0, kcal: 0, path: pts.map(p => [(p[0] - +t0) / 1000, p[1], p[2]]) };
+  let dist = 0; for (let i = 1; i < pts.length; i++) dist += hav([0, pts[i - 1][1], pts[i - 1][2]], [0, pts[i][1], pts[i][2]]);
+  r.dist_m = dist; r.kcal = segKcal(dist, 159 * 15).kcal;
+  W.rows = [r]; W.demo = 1;
+  const h = Array(24).fill(0); [[8, 900], [9, 400], [12, 1300], [13, 600], [18, 2100], [19, 700]].forEach(([i, v]) => h[i] = v);
+  for (let i = 1; i < 10; i++) W.steps[addDays(dkey(), -i)] = { steps: 4000 + (i * 2731 % 7000), kcal: 120 + (i * 53 % 200), hours: h };
+  W.steps[dkey()] = { steps: 6100, kcal: 0, hours: h };
+}
+
+// карточка шагов на экране «Герой» и квест
+function heroWalk() {
+  const dw = dayWalk(dkey()), g = STEP_GOAL();
+  if (!dw.steps && !NAT() && !DEMO) return `<div class="stat wstat" data-a="tab" data-k="walk"><div class="row"><span class="sp">${t('Шаги и маршрут')}</span>${IC.fwd}</div><span>${t('Запиши прогулку - посчитаю км и калории')}</span></div>`;
+  return `<div class="stat wstat" data-a="tab" data-k="walk"><div class="row"><b class="sp">${nf(dw.steps)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${nf(g)} ${t('шагов')}</span></b><span class="xs mu">${kmS(dw.dist)} ${t('км')} · ${nf(dw.kcal)} ${t('ккал')}</span></div><div class="bar ${dw.steps >= g ? 'grn' : 'gold'}" style="margin-top:8px"><i style="width:${Math.min(100, dw.steps / g * 100)}%"></i></div></div>`;
+}
+function stepDays(ws) { let n = 0; for (let k = ws; k <= dkey(); k = addDays(k, 1)) { const s = k == dkey() || NAT() ? dayWalk(k).steps : +(W.steps[k]?.steps || 0); if (s >= STEP_GOAL()) n++; } return n; }
+
 async function boot() {
   try {
     const [ex, fd] = await Promise.all([fetch('data/exercises.json').then(r => r.json()), fetch('data/foods.json').then(r => r.json())]);
     EXL = ex.map(foldEx); EX = Object.fromEntries(EXL.map(e => [e.id, e])); FOODS = fd;
   } catch (e) { $('#app').innerHTML = '<div class="empty">Нет интернета для первого запуска. Подключись и обнови страницу.</div>'; return; }
-  if (DEMO) { await DB.load(); S.anim = 'enter-r'; render(); return; }
+  if (DEMO) { await DB.load(); walkDemo(); if (location.hash == '#walk') S.tab = 'walk'; S.anim = 'enter-r'; render(); return; }
   const c = LS.get('cache', null);
   const { data: { session } } = await sb.auth.getSession();
   S.user = session?.user || null;
   if (S.user && c) { Object.assign(S, { pro: c.pro, prof: c.prof, stats: c.stats, recs: c.recs, works: c.works, sets: c.sets, progs: c.progs, food: c.food, body: c.body }); render(); }
   if (S.user) { try { await DB.load(); } catch (e) { if (!c) toast('Нет связи с сервером', 1); } }
+  if (location.hash == '#walk') { S.tab = 'walk'; history.replaceState(null, '', location.pathname + location.search); }
   S.anim = 'enter-r'; render(); flushQ();
+  walkLoad(true).then(() => { walkSync(); if (S.tab == 'walk' || S.tab == 'hero') { const y = scrollY; if (S.tab == 'walk') { render(); scrollTo(0, y); } } }).catch(() => { });
   sb.auth.onAuthStateChange(async (ev, ses) => {
     const was = S.user?.id; S.user = ses?.user || null;
     if (S.user && S.user.id != was) { try { await DB.load(); } catch { } render(); flushQ(); }

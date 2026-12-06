@@ -291,8 +291,8 @@ public class MainActivity extends Activity {
                 JSONObject o = new JSONObject();
                 o.put("day", d);
                 boolean isDay = d.equals(p.getString("day", ""));
-                o.put("steps", isDay ? p.getLong("steps", 0) : -1);
-                o.put("dist", isDay ? p.getFloat("dist", 0) : -1);
+                o.put("steps", isDay ? p.getLong("steps", 0) : p.getLong("s_" + d, -1));
+                o.put("dist", isDay ? p.getFloat("dist", 0) : p.getFloat("m_" + d, -1));
                 o.put("hours", p.getString("h_" + d, ""));
                 o.put("pts", readFile(new File(TrackService.dir(MainActivity.this), d + ".csv")));
                 return o.toString();
