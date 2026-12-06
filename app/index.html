@@ -5823,6 +5823,29 @@ html.motion #m2 .shw.shg .shin{animation:none}
    sm.animate([{transform:'scale(.6)',opacity:0},{transform:'none',opacity:1}],{duration:320,easing:'cubic-bezier(.3,1.5,.6,1)'});
    if(old[i].split('|')[1]!=String(x.classList.contains('on')))x.querySelector('.ic').animate([{transform:'scale(.5)'},{transform:'none'}],{duration:360,easing:'cubic-bezier(.3,1.6,.55,1)'})})}}catch{}
   return r}}
+// ---------- карточка товара без «черновика» (06.12.2026): пока фото и видео грузятся - размытое превью из ленты, рисунок кодом не показываем ----------
+// Превью - то же фото, что в карточке меню (.m.webp, уже в кэше), поэтому раскрытие из карточки меню выглядит одним движением.
+// Фото проявляется поверх превью, видео - только когда пошёл первый кадр. Рисунок остаётся запасным, если фото не загрузилось (noimg).
+{document.head.insertAdjacentHTML('beforeend',`<style>
+.circ.hv>.hvb{position:absolute;inset:-6%;z-index:0;background:center/cover no-repeat;filter:blur(18px) saturate(1.12);transform:scale(1.08);pointer-events:none;transition:opacity .5s ease}
+.circ.hv:not(.hasimg)>.hvb{animation:hvbW 1.5s ease-in-out infinite alternate}
+@keyframes hvbW{from{opacity:.72}to{opacity:1}}
+.circ.hv.mdk:not(.noimg)>.phe{display:none}
+.circ.hv>img[onload]{transition:filter .45s ease}
+.circ.hv>img[onload]:not(.ld){filter:opacity(0)}
+.circ.hv>.hvv{transition:filter .4s ease}
+.circ.hv>.hvv:not(.on){filter:opacity(0)}
+.circ.hv>.hvp.on.gone{filter:opacity(0)}
+html.nomotion .circ.hv>.hvb{animation:none}
+</style>`);
+ const _x=heroMed;heroMed=function(it,k){const h=_x.apply(this,arguments);try{
+  const key=k||heroKey(it,S.sel)||medKey(it);if(!key&&!it.image_url)return h;
+  const pv=it.image_url||medP(key,2);
+  return h.replace('<div class="circ hv','<div class="circ hv mdk').replace('<span class="phe">',`<span class="hvb" style="background-image:url('${e(pv)}')"></span><span class="phe">`)}catch(er){console.warn(er);return h}};
+ const on=ev=>{const v=ev.target;if(v&&v.classList&&v.classList.contains('hvv'))v.classList.add('on')};
+ document.addEventListener('loadeddata',on,true);document.addEventListener('playing',on,true);
+ const chk=()=>document.querySelectorAll('#m video.hvv:not(.on)').forEach(v=>{if(v.readyState>=2)v.classList.add('on')});  // кадр мог прийти до вставки в страницу
+ {const _p=hvPlay;hvPlay=function(){const r=_p.apply(this,arguments);chk();setTimeout(chk,400);return r}}}
 boot().then(()=>sb.auth.onAuthStateChange((_,s)=>{setTimeout(async()=>{S.me=s?.user||null;S.pf=null;if(S.me){await loadPf();await loadOrd();await loadUsed();nxBoot()}else{S.used=0;S.ord=[];S.v='menu';if(S.ch){sb.removeChannel(S.ch);S.ch=null}if(S.chNt){sb.removeChannel(S.chNt);S.chNt=null}S.ntOn=null;S.nt=[]}render()},0)}));
 addEventListener('load',()=>swInit());
 </script>
