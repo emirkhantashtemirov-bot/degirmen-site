@@ -10,6 +10,7 @@ const TG = Deno.env.get("TELEGRAM_BOT_TOKEN") ?? "";
 const GROQ = Deno.env.get("GROQ_API_KEY") ?? "";
 const MODELS = ["openai/gpt-oss-120b", "qwen/qwen3.8-27b", "openai/gpt-oss-20b", "llama-3.3-70b-versatile"];
 const NEXUS = Deno.env.get("SUPABASE_URL") + "/functions/v1/nexus";
+const JEL_SUPPLY = "https://ljfecyyghnjqhwoazcao.supabase.co/functions/v1/jel-supply";
 const almNow = () => new Date(Date.now() + 5 * 3600e3);
 const iso = (d: Date) => d.toISOString().slice(0, 10);
 
@@ -62,6 +63,13 @@ async function onUpdate(u: any, secret: string) {
   if (!m || m.chat?.type !== "private") return;
   const chat = m.chat.id, txt = String(m.text ?? "").trim(), cap = String(m.caption ?? "").trim();
   const { who, owner } = await whoIs(chat);
+  // заявка, утренний отчёт и закупы теперь считает касса Jel (функция jel-supply), ответ придёт через jel-order-relay
+  const JEL_CMD: Record<string, string> = { "/order": "order", "/report": "morning", "/zakup": "buys" };
+  if (JEL_CMD[txt] && owner) {
+    const r = await fetch(JEL_SUPPLY, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ chat, kind: JEL_CMD[txt] }) }).catch(() => null);
+    if (!r || !r.ok) return tg("sendMessage", { chat_id: chat, text: r?.status === 429 ? "Только что отправил - подождите минуту." : "Касса не ответила, попробуйте через минуту." });
+    return;
+  }
   // команды и вход - в nexus как раньше
   if (txt.startsWith("/start ") || ["/report", "/order", "/stop"].includes(txt) || (txt && isWo(txt))) return forward(u, secret);
   if (txt === "/start" || txt === "/help") {
