@@ -69,7 +69,14 @@ public class MainActivity extends Activity {
                 return true;
             }
         });
+        s.setGeolocationEnabled(true);
         web.setWebChromeClient(new WebChromeClient() {
+            // точка «я здесь» на карте во вкладке «Шаги»: страница получает геолокацию, если приложению она разрешена
+            @Override
+            public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
+                boolean ok = origin != null && origin.contains(HOST) && (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED);
+                cb.invoke(origin, ok, false);
+            }
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
                 if (fileCb != null) fileCb.onReceiveValue(null);

@@ -419,7 +419,8 @@ function render() {
   if (S.body3d && S.tab != 'hero') { S.body3d.dispose(); S.body3d = null; }
   unmountWalk();
   const app = $('#app');
-  if (!S.user && !DEMO) { $('#nav').classList.add('hide'); app.innerHTML = authHtml(); tgPrep(); return; }
+  if (!S.user && !DEMO) { $('#nav').classList.add('hide'); if (!$('#astage')) { unmountAuth(); app.innerHTML = authHtml(); } mountAuth(); tgPrep(); return; }
+  unmountAuth();
   if (!P().weight) { $('#nav').classList.add('hide'); app.innerHTML = obHtml(); return; }
   nav();
   const f = { hero: heroHtml, train: trainHtml, walk: walkHtml, food: foodHtml, prog: progHtml, coach: coachHtml }[S.tab];
@@ -782,14 +783,36 @@ function aiContext() {
 
 // ---------- ВХОД ----------
 function authHtml() {
-  return `<div class="auth"><div class="logo">SUPERHERO</div><div class="mu" style="margin-bottom:18px">Качай мышцы - прокачивай героя. Тренировки, питание и ИИ-тренер в одном месте.</div>
-  <div id="tgw"><a class="tgb" href="#" data-a="tgGo">Войти через Telegram</a></div>
-  <div class="mu sm" style="text-align:center;margin:8px 0">или по почте</div>
-  <input class="in" id="em" type="email" placeholder="Почта" autocomplete="email"><input class="in" id="pw" type="password" placeholder="Пароль (от 6 символов)" style="margin-top:8px" autocomplete="current-password">
-  <div class="grid2" style="margin-top:10px"><button class="b p" data-a="login">Войти</button><button class="b" data-a="signup">Регистрация</button></div>
-  <a class="b g w" href="?demo" style="margin-top:6px;text-decoration:none;color:var(--mu)">Посмотреть демо без входа</a>
-  <div class="xs mu" style="text-align:center;margin-top:10px">Если ты уже входил в приложение Degirmen Navoi на этом телефоне, вход общий.</div></div>`;
+  const up = S.authMode == 'up';
+  return `<div class="auth2">
+  <div class="ahero"><div id="astage" class="astage"></div><div class="afade"></div>
+    <div class="abrand"><div class="akick">${t('Фитнес-РПГ')}</div><div class="logo">SUPERHERO</div><div class="atag">${t('Качай мышцы - прокачивай героя')}</div></div></div>
+  <div class="afeat"><div><b>23</b><span>${t('мышцы с уровнями')}</span></div><div><b>3D</b><span>${t('твой герой')}</span></div><div><b>${t('ИИ')}</b><span>${t('личный тренер')}</span></div><div><b>GPS</b><span>${t('шаги и маршрут')}</span></div></div>
+  <div class="aform">
+    <div class="aseg ${up ? 'up' : ''}" id="aseg"><i></i><button data-a="authMode" data-k="in">${t('Вход')}</button><button data-a="authMode" data-k="up">${t('Регистрация')}</button></div>
+    <div id="tgw"><a class="tgb" href="#" data-a="tgGo"><svg viewBox="0 0 24 24" width="20" height="20"><path fill="currentColor" d="M21.4 4.3 2.9 11.4c-1.3.5-1.2 1.2-.2 1.5l4.7 1.5 1.8 5.6c.2.6.1.9.8.9.5 0 .7-.2 1-.5l2.3-2.2 4.8 3.5c.9.5 1.5.2 1.7-.8l3.2-15c.3-1.3-.5-1.9-1.6-1.6zM8.9 14l9.3-5.9c.5-.3.9-.1.5.2l-7.9 7.2-.3 3.4z"/></svg> ${t('Продолжить с Telegram')}</a></div>
+    <div class="aor"><span>${t('или по почте')}</span></div>
+    <label class="afl"><input id="em" type="email" placeholder=" " autocomplete="email" inputmode="email"><span>${t('Почта')}</span></label>
+    <label class="afl"><input id="pw" type="password" placeholder=" " autocomplete="${up ? 'new-password' : 'current-password'}"><span>${t('Пароль')}</span><button type="button" class="aeye" data-a="authEye" aria-label="${t('Показать пароль')}"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></svg></button></label>
+    <div class="ahint" id="ahint">${up ? t('Пароль от 6 символов. После регистрации придёт письмо - подтверди почту.') : ''}</div>
+    <button class="b p abtn" data-a="authGo" id="ago">${up ? t('Создать героя') : t('Войти')}</button>
+    <button class="alnk ${up ? 'hid' : ''}" id="arst" data-a="authReset">${t('Забыли пароль?')}</button>
+  </div>
+  <a class="ademo" href="?demo">${t('Посмотреть демо без входа')} ${IC.fwd}</a>
+  <div class="anote">${t('Вход общий с приложением Degirmen Navoi.')} <a href="privacy.html">${t('Политика данных')}</a></div></div>`;
 }
+// 3D-герой на экране входа: медленно крутится, мышцы окрашены как у прокачанного героя
+function mountAuth() {
+  const el = $('#astage'); if (!el || S.authBody) return;
+  try {
+    S.authBody = createBody(el, { style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c, autoRotate: true, noIntro: false, dist: 4.4, ty: 0.98 });
+    const lv = { chest: 34, delt_f: 28, delt_m: 31, delt_r: 22, biceps: 36, triceps: 30, forearm: 18, abs: 26, obliques: 19, serratus: 14, traps: 27, midback: 24, lats: 33, lowback: 21, glutes: 29, glute_med: 16, quads: 38, adductors: 15, hams: 25, calves: 20, tibialis: 9, neck: 12 };
+    const map = {}; for (const m of M3D) map[m] = { color: ATL(lv[m] ?? 24), emit: 0.05, glowColor: '#e0533c', glow: 0 };
+    map.chest_up = map.chest; ['biceps', 'quads', 'chest'].forEach(m => { map[m] = { ...map[m], emit: 0.12, pulse: { f: 0.3, a: 0.35, g: 0.25 } }; });
+    S.authBody.paint(map);
+  } catch { el.remove(); }
+}
+function unmountAuth() { if (S.authBody) { try { S.authBody.dispose(); } catch { } S.authBody = null; } }
 const TG = { L: null, prep: 0 };
 async function tgPrep() {
   if (TG.L && Date.now() < TG.L.until - 20e3 || TG.prep) return; TG.prep = 1;
@@ -1960,7 +1983,9 @@ function walkHtml() {
     ${setup.map(([k, n, d, b]) => `<div class="li"><div class="sp"><b class="sm">${n}</b><div class="xs mu">${d}</div></div><button class="b s v" data-a="wFix" data-k="${k}">${b}</button></div>`).join('')}
     ${cn ? `<div class="xs mu" style="margin-top:8px">${t('Ещё совет: открой недавние приложения, потяни карточку Superhero вниз и нажми на замок - так система её не закроет.')}</div>` : ''}</div>` : ''}
   <div class="card" style="padding-bottom:0"><div class="row"><h3 class="sp">${t('Маршрут')}</h3>${st ? `<span class="xs mu">${st.gps ? `<span class="wdot on"></span>${t('GPS пишет')}` : st.run ? `<span class="wdot"></span>${t('ждёт движения')}` : t('выключен')}</span>` : ''}</div>
-    <div id="wmap" class="wmap">${dw.segs.length || today ? '' : `<div class="empty sm">${t('В этот день маршрутов нет')}</div>`}</div></div>
+    <div id="wmap" class="wmap">${dw.segs.length || today ? '' : `<div class="empty sm">${t('В этот день маршрутов нет')}</div>`}</div>
+    <div class="wtl ${dw.segs.some(x => x.pts && x.pts.length > 1) ? '' : 'hid'}" id="wtl"><button class="wplay ${W.play ? 'on' : ''}" id="wplay" data-a="wPlay" aria-label="${t('Проиграть маршрут')}"><svg viewBox="0 0 24 24" class="pl"><path d="M8 5v14l11-7z" fill="currentColor"/></svg><svg viewBox="0 0 24 24" class="pa"><path d="M7 5h4v14H7zM13 5h4v14h-4z" fill="currentColor"/></svg></button><div class="sp"><input type="range" id="wtr" min="0" max="1000" step="1" value="${W.tv ?? 1000}"><div class="row xs mu"><span id="wtt" class="sp"></span><span id="wtd"></span></div></div></div>
+    <div class="xs mu" style="margin:6px 0 2px">${W.sel ? t('Показана одна прогулка. Нажми на неё в списке ещё раз, чтобы увидеть весь день.') : t('Двигай полоску - увидишь, где ты был в каждую минуту.')}</div></div>
   ${dw.segs.length ? `<div class="card"><h3>${t('Прогулки')}</h3>${dw.segs.slice().reverse().map(s => `<div class="li" data-a="wSeg" data-k="${esc(s.id)}"><span class="dot" style="background:${s.kind == 'run' ? 'var(--red)' : 'var(--gold)'}"></span><div class="sp"><b class="sm">${s.kind == 'run' ? t('Бег') : s.manual ? t('Прогулка') : t('Ходьба')} · ${kmS(s.dist)} ${t('км')}</b><div class="xs mu">${new Date(s.t0).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}-${new Date(s.t1).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })} · ${durS(s.dur)} · ${paceS(s.dist, s.dur)} ${t('мин/км')}</div></div><span class="k">${nf(s.kcal)}</span></div>`).join('')}</div>` : ''}
   ${dw.hours ? `<div class="card"><h3>${t('Когда ходил')}</h3>${bars24(dw.hours)}</div>` : ''}
   <div class="card"><h3>${t('Неделя')}</h3>${week7()}</div>
@@ -1979,10 +2004,10 @@ async function loadLeaflet() {
   });
   return W.lp;
 }
-function unmountWalk() { if (W.map) { try { W.map.remove(); } catch { } W.map = null; W.lay = null; } clearInterval(W.timer); W.timer = 0; if (!W.live) webWatch(false); }
+function unmountWalk() { W.play = 0; if (W.map) { try { W.map.remove(); } catch { } W.map = null; W.lay = null; W.lay2 = null; W.meL = null; W.sig = null; W.centered = 0; } clearInterval(W.timer); W.timer = 0; if (!W.live) webWatch(false); }
 async function mountWalk() {
   const el = $('#wmap'); if (!el) return;
-  if (!NAT() && W.day == dkey()) webWatch(true); // в браузере показываем, где ты сейчас
+  if (W.day == dkey()) webWatch(true); // показываем, где ты сейчас
   try { await loadLeaflet(); } catch { el.innerHTML = `<div class="empty sm">${t('Карта не загрузилась, нет интернета')}</div>`; return; }
   if (!$('#wmap') || S.tab != 'walk') return;
   if (W.map) { try { W.map.remove(); } catch { } }
@@ -1994,27 +2019,86 @@ async function mountWalk() {
   drawRoute(true);
   clearInterval(W.timer); W.timer = setInterval(walkTick, 5000);
 }
+// маршрут дня или выбранной прогулки: старт, финиш, пройденная часть и бегунок по полоске времени
+function trackOf(dw) {
+  const segs = (W.sel ? dw.segs.filter(s => s.id == W.sel) : dw.segs).filter(s => s.pts && s.pts.length > 1);
+  const P = []; let vt = 0, d = 0;
+  for (const s of segs) s.pts.forEach((p, i) => { if (i) { vt += (p[0] - s.pts[i - 1][0]) / 1000; d += hav(s.pts[i - 1], p); } P.push({ t: p[0], vt, d, ll: [p[1], p[2]], seg: s.id, first: !i }); });
+  return { P, segs, T: vt, D: d };
+}
+const pin = (cls, txt) => window.L.divIcon({ className: '', html: `<div class="wpin ${cls}"><i></i><span>${txt}</span></div>`, iconSize: [0, 0], iconAnchor: [0, 0] });
+const hhmm = t => new Date(t).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' });
 function drawRoute(fit) {
   const L = window.L; if (!W.map || !L) return;
-  W.lay.clearLayers();
-  const dw = dayWalk(), all = [];
-  for (const s of dw.segs) {
-    if (!s.pts || s.pts.length < 2) continue;
-    const ll = s.pts.map(p => [p[1], p[2]]); all.push(...ll);
-    const col = s.kind == 'run' ? '#e0533c' : '#d6c3a0', on = !W.sel || W.sel == s.id;
-    L.polyline(ll, { color: '#000', weight: 7, opacity: on ? .35 : .1 }).addTo(W.lay);
-    L.polyline(ll, { color: col, weight: on ? 4 : 3, opacity: on ? 1 : .35, lineJoin: 'round' }).addTo(W.lay);
-    if (on) { L.circleMarker(ll[0], { radius: 5, color: '#0a0908', weight: 2, fillColor: '#8fae7e', fillOpacity: 1 }).addTo(W.lay); if (!s.live) L.circleMarker(ll[ll.length - 1], { radius: 5, color: '#0a0908', weight: 2, fillColor: col, fillOpacity: 1 }).addTo(W.lay); }
-  }
+  const dw = dayWalk(), tr = trackOf(dw);
   let me = null;
   if (W.day == dkey()) { const last = W.me || (dw.segs.length && dw.segs[dw.segs.length - 1].pts?.slice(-1)[0]); if (last && Date.now() - last[0] < 10 * 6e4) me = [last[1], last[2]]; }
-  if (me) { L.circleMarker(me, { radius: 14, stroke: false, fillColor: '#d6c3a0', fillOpacity: .18 }).addTo(W.lay); L.circleMarker(me, { radius: 6, color: '#0a0908', weight: 2, fillColor: '#f5f0e8', fillOpacity: 1 }).addTo(W.lay); }
+  const sig = `${tr.P.length}|${W.sel}|${dw.segs.length}`;
+  if (!fit && sig == W.sig) { drawMe(me); return; }
+  W.sig = sig; W.tr = tr;
+  W.lay.clearLayers();
+  for (const s of dw.segs) {
+    if (!s.pts || s.pts.length < 2) continue;
+    const ll = s.pts.map(p => [p[1], p[2]]), on = !W.sel || W.sel == s.id;
+    L.polyline(ll, { color: '#000', weight: 7, opacity: on ? .3 : .08 }).addTo(W.lay);
+    L.polyline(ll, { color: s.kind == 'run' ? '#e0533c' : '#d6c3a0', weight: on ? 4 : 3, opacity: on ? .38 : .18, lineJoin: 'round' }).addTo(W.lay);
+  }
+  // старт и финиш
+  const P = tr.P;
+  if (P.length) {
+    const live = tr.segs.some(s => s.live) || (W.st?.manual && tr.segs.slice(-1)[0]?.manual);
+    const loop = P.length > 1 && !live && hav([0, ...P[0].ll], [0, ...P[P.length - 1].ll]) < 60; // круг: старт и финиш в одном месте
+    L.marker(P[0].ll, { icon: pin('st', loop ? `${t('Старт')} ${hhmm(P[0].t)} · ${t('финиш')} ${hhmm(P[P.length - 1].t)}` : `${t('Старт')} ${hhmm(P[0].t)}`), interactive: false, zIndexOffset: 500 }).addTo(W.lay);
+    if (P.length > 1 && !live && !loop) L.marker(P[P.length - 1].ll, { icon: pin('fn', `${t('Финиш')} ${hhmm(P[P.length - 1].t)}`), interactive: false, zIndexOffset: 400 }).addTo(W.lay);
+    for (let i = 1; i < P.length; i++) if (P[i].first) L.circleMarker(P[i].ll, { radius: 4, color: '#0a0908', weight: 2, fillColor: '#8fae7e', fillOpacity: 1, interactive: false }).addTo(W.lay);
+  } else if (W.live && W.live.pts.length == 1) {
+    const p = W.live.pts[0]; L.marker([p[1], p[2]], { icon: pin('st', `${t('Старт')} ${hhmm(p[0])}`), interactive: false }).addTo(W.lay);
+  }
+  scrub(W.tv ?? 1000);
+  drawMe(me);
+  const tl = $('#wtl'); if (tl) tl.classList.toggle('hid', P.length < 2);
   if (fit) {
-    const sel = W.sel && dw.segs.find(s => s.id == W.sel)?.pts;
-    const pts = sel ? sel.map(p => [p[1], p[2]]) : all.length ? all : me ? [me] : null;
-    if (pts && pts.length > 1) W.map.fitBounds(pts, { padding: [24, 24], maxZoom: 17 }); else if (pts) W.map.setView(pts[0], 16);
+    const pts = P.length ? P.map(x => x.ll) : me ? [me] : null;
+    if (pts && pts.length > 1) W.map.fitBounds(pts, { padding: [36, 30], maxZoom: 17 }); else if (pts) W.map.setView(pts[0], 16);
   }
 }
+function drawMe(me) {
+  const L = window.L; if (!W.map || !L) return;
+  if (W.meL) { W.meL.forEach(x => x.remove()); W.meL = null; }
+  if (!me) return;
+  W.meL = [L.circleMarker(me, { radius: 16, stroke: false, fillColor: '#d6c3a0', fillOpacity: .16, interactive: false }).addTo(W.map), L.circleMarker(me, { radius: 6, color: '#0a0908', weight: 2, fillColor: '#f5f0e8', fillOpacity: 1, interactive: false }).addTo(W.map)];
+  if (!W.centered && !W.tr?.P.length) { W.centered = 1; W.map.setView(me, 16); } // маршрута ещё нет - показываем, где ты
+}
+// полоска времени: 0 - старт, 1000 - конец; пройденная часть яркая, бегунок показывает время и расстояние
+function scrub(v) {
+  const L = window.L, tr = W.tr; if (!W.map || !L || !tr) return;
+  W.tv = v;
+  if (!W.lay2) W.lay2 = L.layerGroup().addTo(W.map);
+  W.lay2.clearLayers();
+  const P = tr.P; if (P.length < 2) return;
+  const target = tr.T * v / 1000;
+  let i = 1; while (i < P.length - 1 && P[i].vt < target) i++;
+  const a = P[i - 1], b = P[i], k = b.vt > a.vt ? Math.min(1, Math.max(0, (target - a.vt) / (b.vt - a.vt))) : 1;
+  const cur = [a.ll[0] + (b.ll[0] - a.ll[0]) * k, a.ll[1] + (b.ll[1] - a.ll[1]) * k], tm = a.t + (b.t - a.t) * k, dist = a.d + (b.d - a.d) * k;
+  // пройденное - отдельными линиями по отрезкам
+  let line = [];
+  const flush = () => { if (line.length > 1) { const seg = tr.segs.find(s => s.id == line.seg); L.polyline(line, { color: seg?.kind == 'run' ? '#e0533c' : '#e9d9b8', weight: 4.5, opacity: 1, lineJoin: 'round', interactive: false }).addTo(W.lay2); } };
+  for (let j = 0; j < i; j++) { if (P[j].first && line.length) { flush(); line = []; } line.seg = P[j].seg; line.push(P[j].ll); }
+  if (!b.first || k == 0) line.push(cur); flush();
+  if (v < 1000) L.circleMarker(cur, { radius: 8, color: '#0a0908', weight: 3, fillColor: '#f5f0e8', fillOpacity: 1, interactive: false }).addTo(W.lay2);
+  const set = (id, x) => { const e = $('#' + id); if (e) e.textContent = x; };
+  set('wtt', v >= 1000 ? `${hhmm(P[0].t)} - ${hhmm(P[P.length - 1].t)}` : hhmm(tm));
+  set('wtd', v >= 1000 ? `${kmS(tr.D)} ${t('км')}` : `${kmS(dist)} ${t('км от старта')}`);
+  const r = $('#wtr'); if (r && +r.value != v) r.value = v;
+}
+document.addEventListener('input', e => { if (e.target.id == 'wtr') { W.play = 0; scrub(+e.target.value); const pb = $('#wplay'); if (pb) pb.classList.remove('on'); } });
+A.wPlay = el => {
+  if (W.play) { W.play = 0; el.classList.remove('on'); return; }
+  el.classList.add('on'); vib(8);
+  let v = W.tv >= 1000 ? 0 : W.tv || 0; const t0 = performance.now(), v0 = v, dur = 9000 * (1000 - v0) / 1000; const id = W.play = Math.random();
+  const step = now => { if (W.play != id || S.tab != 'walk') return; v = Math.min(1000, v0 + (now - t0) / Math.max(1, dur) * (1000 - v0)); scrub(v); if (v < 1000) requestAnimationFrame(step); else { W.play = 0; el.classList.remove('on'); } };
+  requestAnimationFrame(step);
+};
 // раз в 5 секунд обновляем цифры и линию без перерисовки экрана
 function walkTick() {
   if (S.tab != 'walk' || !$('#wmap')) return;
@@ -2034,9 +2118,9 @@ function walkTick() {
 }
 
 // ---------- действия ----------
-A.wDay = el => { W.day = el.dataset.k; W.sel = null; render(); };
-A.wDayN = el => { const k = addDays(W.day, +el.dataset.d); if (k > dkey()) return; W.day = k; W.sel = null; render(); };
-A.wSeg = el => { W.sel = W.sel == el.dataset.k ? null : el.dataset.k; drawRoute(true); $('#wmap')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
+A.wDay = el => { W.day = el.dataset.k; W.sel = null; W.tv = 1000; render(); };
+A.wDayN = el => { const k = addDays(W.day, +el.dataset.d); if (k > dkey()) return; W.day = k; W.sel = null; W.tv = 1000; render(); };
+A.wSeg = el => { W.sel = W.sel == el.dataset.k ? null : el.dataset.k; W.tv = 1000; W.play = 0; const y = scrollY; render(); scrollTo(0, y); $('#wmap')?.scrollIntoView({ behavior: 'smooth', block: 'center' }); };
 A.wGo = async () => {
   vib(20); W.cache = {};
   if (NAT()) {
@@ -2111,6 +2195,31 @@ function heroWalk() {
   return `<div class="stat wstat" data-a="tab" data-k="walk"><div class="row"><b class="sp">${nf(dw.steps)}<span style="font:600 13px Manrope;color:var(--mu)"> / ${nf(g)} ${t('шагов')}</span></b><span class="xs mu">${kmS(dw.dist)} ${t('км')} · ${nf(dw.kcal)} ${t('ккал')}</span></div><div class="bar ${dw.steps >= g ? 'grn' : 'gold'}" style="margin-top:8px"><i style="width:${Math.min(100, dw.steps / g * 100)}%"></i></div></div>`;
 }
 function stepDays(ws) { let n = 0; for (let k = ws; k <= dkey(); k = addDays(k, 1)) { const s = k == dkey() || NAT() ? dayWalk(k).steps : +(W.steps[k]?.steps || 0); if (s >= STEP_GOAL()) n++; } return n; }
+
+// экран входа: действия
+A.authMode = el => {
+  const up = el.dataset.k == 'up'; S.authMode = up ? 'up' : 'in'; vib(6);
+  $('#aseg')?.classList.toggle('up', up);
+  const g = $('#ago'); if (g) g.textContent = up ? t('Создать героя') : t('Войти');
+  const h = $('#ahint'); if (h) h.textContent = up ? t('Пароль от 6 символов. После регистрации придёт письмо - подтверди почту.') : '';
+  $('#arst')?.classList.toggle('hid', up);
+  $('#pw')?.setAttribute('autocomplete', up ? 'new-password' : 'current-password');
+};
+A.authEye = el => { const p = $('#pw'); if (!p) return; p.type = p.type == 'password' ? 'text' : 'password'; el.classList.toggle('on', p.type == 'text'); };
+A.authGo = async el => {
+  const em = $('#em').value.trim(), pw = $('#pw').value;
+  if (!/^\S+@\S+\.\S+$/.test(em)) { $('#em').closest('.afl').classList.add('err'); return toast(t('Проверь почту'), 1); }
+  if (pw.length < 6) { $('#pw').closest('.afl').classList.add('err'); return toast(t('Пароль от 6 символов'), 1); }
+  el.disabled = true; const old = el.textContent; el.textContent = '...';
+  try { await (S.authMode == 'up' ? A.signup() : A.login()); } finally { el.disabled = false; el.textContent = old; }
+};
+A.authReset = async () => {
+  const em = $('#em').value.trim();
+  if (!/^\S+@\S+\.\S+$/.test(em)) { $('#em').focus(); return toast(t('Впиши почту, и я пришлю ссылку для нового пароля')); }
+  const { error } = await sb.auth.resetPasswordForEmail(em, { redirectTo: location.origin + location.pathname });
+  toast(error ? t('Не получилось, попробуй позже') : t('Ссылка для нового пароля отправлена на почту'), !!error);
+};
+document.addEventListener('focusin', e => { const f = e.target.closest?.('.afl'); if (f) f.classList.remove('err'); });
 
 async function boot() {
   try {

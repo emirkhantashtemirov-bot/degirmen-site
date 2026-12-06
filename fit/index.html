@@ -407,11 +407,75 @@ input.in,select.in,textarea.in{background:#0f0d0c;border:1px solid var(--ln);bor
 .sw.on i{transform:translateX(18px);background:#fff}
 .nav button span{white-space:nowrap}
 @media (max-width:380px){.nav button{font-size:9.5px}}
+
+.wpin{position:absolute;transform:translate(-50%,-100%);display:flex;flex-direction:column;align-items:center;pointer-events:none}
+.wpin span{white-space:nowrap;font:700 11px Manrope,system-ui;padding:4px 8px;border-radius:10px;background:#f5f0e8;color:#141210;box-shadow:0 4px 14px #0008}
+.wpin i{order:2;width:2px;height:10px;background:#f5f0e8}
+.wpin::after{content:'';order:3;width:10px;height:10px;border-radius:50%;margin-top:-1px;border:2px solid #0a0908;background:#8fae7e}
+.wpin.fn span{background:#24201c;color:#f5f0e8;border:1px solid #d6c3a0}
+.wpin.fn i{background:#d6c3a0}
+.wpin.fn::after{background:#d6c3a0}
+.wtl{display:flex;align-items:center;gap:12px;margin-top:12px}
+.wtl.hid{display:none}
+.wplay{flex:none;width:44px;height:44px;border-radius:50%;background:var(--tx);color:#141210;display:grid;place-items:center}
+.wplay svg{width:20px;height:20px}
+.wplay .pa,.wplay.on .pl{display:none}
+.wplay.on .pa{display:block}
+#wtr{-webkit-appearance:none;appearance:none;width:100%;height:28px;background:transparent;margin:0}
+#wtr::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:linear-gradient(90deg,var(--gold),var(--c3))}
+#wtr::-moz-range-track{height:4px;border-radius:2px;background:var(--c3)}
+#wtr::-webkit-slider-thumb{-webkit-appearance:none;width:22px;height:22px;border-radius:50%;background:#f5f0e8;border:3px solid #0a0908;box-shadow:0 0 0 1px var(--gold);margin-top:-9px}
+#wtr::-moz-range-thumb{width:18px;height:18px;border-radius:50%;background:#f5f0e8;border:3px solid #0a0908}
+.wtl .row{margin-top:2px;font-variant-numeric:tabular-nums}
+
+/* ===== ВХОД ===== */
+.auth2{display:flex;flex-direction:column;min-height:100vh;padding-bottom:24px}
+.ahero{position:relative;height:min(46vh,400px);margin:calc(-10px - var(--st)) -14px 0;overflow:hidden}
+.astage{position:absolute;inset:0;opacity:0;animation:afade 1.4s .2s var(--ease) forwards}
+.astage canvas{display:block}
+@keyframes afade{to{opacity:1}}
+.afade{position:absolute;inset:0;pointer-events:none;background:radial-gradient(60% 55% at 50% 40%,transparent 40%,#0a090899 100%),linear-gradient(180deg,#0a0908 0%,transparent 22%,transparent 55%,#0a0908 96%)}
+.abrand{position:absolute;left:16px;right:16px;bottom:6px;text-align:center;pointer-events:none}
+.akick{font:600 11px Manrope;letter-spacing:.32em;text-transform:uppercase;color:var(--gold);margin-bottom:6px}
+.auth2 .logo{font:700 52px/1 var(--serif);letter-spacing:.02em}
+.atag{color:var(--mu);margin-top:8px;font-size:15px}
+.afeat{display:grid;grid-template-columns:repeat(4,1fr);margin:18px 0 6px;border-top:1px solid var(--ln);border-bottom:1px solid var(--ln)}
+.afeat div{padding:10px 4px;text-align:center}
+.afeat div+div{border-left:1px solid var(--ln)}
+.afeat b{display:block;font:700 20px/1.1 var(--serif);color:var(--tx)}
+.afeat span{display:block;font-size:10.5px;color:var(--mu);margin-top:3px;line-height:1.2}
+.aform{display:flex;flex-direction:column;gap:12px;margin-top:16px}
+.aseg{position:relative;display:grid;grid-template-columns:1fr 1fr;padding:4px;border:1px solid var(--ln);border-radius:14px}
+.aseg i{position:absolute;top:4px;bottom:4px;left:4px;width:calc(50% - 4px);border-radius:10px;background:var(--tx);transition:transform .45s var(--spring)}
+.aseg.up i{transform:translateX(100%)}
+.aseg button{position:relative;z-index:1;height:40px;font-weight:700;color:var(--mu);transition:color .3s}
+.aseg:not(.up) button:first-of-type,.aseg.up button:last-of-type{color:#141210}
+.auth2 .tgb{height:52px;border-radius:14px;gap:10px;font-weight:700}
+.auth2 .tgb svg{color:#2aabee}
+.aor{display:flex;align-items:center;gap:10px;color:var(--mu2);font-size:12px}
+.aor::before,.aor::after{content:'';flex:1;height:1px;background:var(--ln)}
+.afl{position:relative;display:block}
+.afl input{width:100%;height:58px;padding:22px 48px 6px 16px;border-radius:14px;border:1px solid var(--ln);background:#0f0d0c;color:var(--tx);font:16px Manrope;outline:none;transition:border-color .2s}
+.afl span{position:absolute;left:17px;top:19px;color:var(--mu2);font-size:16px;pointer-events:none;transition:all .2s var(--ease)}
+.afl input:focus{border-color:var(--gold)}
+.afl input:focus+span,.afl input:not(:placeholder-shown)+span{top:9px;font-size:11px;color:var(--mu)}
+.afl.err input{border-color:var(--red)}
+.aeye{position:absolute;right:8px;top:9px;width:40px;height:40px;display:grid;place-items:center;color:var(--mu2)}
+.aeye.on{color:var(--gold)}
+.ahint{font-size:12px;color:var(--mu);min-height:0}
+.ahint:empty{display:none}
+.abtn{height:54px;font-size:16px;border-radius:14px}
+.alnk{align-self:center;color:var(--mu);font-size:13px;text-decoration:underline;text-underline-offset:3px}
+.alnk.hid{display:none}
+.ademo{display:flex;align-items:center;justify-content:center;gap:4px;margin-top:20px;color:var(--gold);font-weight:700;text-decoration:none}
+.ademo svg{width:16px;height:16px}
+.anote{text-align:center;font-size:11.5px;color:var(--mu2);margin-top:14px}
+.anote a{color:var(--mu)}
 </style>
 </head>
 <body>
 <div id="app"><div class="loader"><div class="spin"></div></div></div>
 <nav class="nav hide" id="nav"></nav>
-<script type="module" src="app.js?v=14"></script>
+<script type="module" src="app.js?v=15"></script>
 </body>
 </html>
