@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES as M3D } from './body3d.js?v=10';
+import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=11';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 // грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
@@ -677,16 +677,26 @@ function mountBody() {
   try {
     if (S.body3d) S.body3d.dispose();
     CO.at = 0; CT.shown = false; CT.still = 0; CT.near = S.side || 'front';
-    S.body3d = createBody(el, {
-      style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c, autoRotate: false, noIntro: !!S.seenIntro, dist: 4.7, ty: 0.93,
-      onPick: (m, pt) => tapBadge(m && CH(m), pt),
-      onFrame: (l, info) => coTick(l, info)
-    });
+    const common = { autoRotate: false, noIntro: !!S.seenIntro, dist: 4.7, ty: 0.93, onPick: (m, pt) => tapBadge(m && CH(m), pt), onFrame: (l, info) => coTick(l, info) };
+    // настоящая анатомическая модель; если не загрузилась (старый телефон, нет сети) - своё тело в стиле атласа
+    const old = LS.get('lite3d', 0);
+    S.body3d = old ? createBody(el, { ...common, style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c })
+      : createBody(el, { ...common, model: 'model/hero-1.glb', skinId: P().skin || 'atlas',
+        onError: () => { LS.set('lite3d', 1); if (S.tab == 'hero') { S.body3d?.dispose(); S.body3d = null; mountBody(); } } });
     S.seenIntro = true;
     S.body3d.paint(paintMap());
+    S.body3d.shape?.(heroShape());
     if (S.flashAfter) { const list = S.flashAfter; S.flashAfter = null; list.forEach((m, i) => setTimeout(() => S.body3d?.flash(m), 300 + i * 250)); }
   } catch (e) { el.innerHTML = `<div class="empty">3D не запустилось на этом устройстве: ${esc(e.message)}</div>`; }
 }
+// форма тела героя: уровни мышц и примерный процент жира
+function bodyFat() {
+  const d = P(), h = +d.height || 0, wst = [...S.body].reverse().find(b => +b.waist > 0)?.waist, f = d.sex == 'f';
+  if (h && wst) return Math.max(5, Math.min(45, (f ? 76 : 64) - 20 * h / +wst));       // RFM: рост и талия
+  const age = d.by ? new Date().getFullYear() - d.by : 25, bmi = h ? bw() / Math.pow(h / 100, 2) : 23;
+  return Math.max(5, Math.min(45, 1.2 * bmi + 0.23 * age - (f ? 0 : 10.8) - 5.4));     // формула Дуренберга
+}
+function heroShape() { return { lv: levels(), bf: bodyFat() }; }
 // почему мышца восстанавливается так быстро или медленно
 function recWhy(m) {
   const sp = recSpeed()[m], nu = nutriSlow(), base = SMALL.has(m) ? 16 : 24, hl = halfLife(m), L = [];
@@ -2612,6 +2622,7 @@ async function friendFromLink() {
   if (data?.ok) toast(`${data.nick} теперь в твоих дуэлях`); else if (data?.err == 'not_found') toast('Код приглашения не найден', 1);
 }
 
+if (new URLSearchParams(location.search).has('demo')) window.SH = S;   // для проверок в демо
 async function boot() {
   try {
     const [ex, fd] = await Promise.all([fetch('data/exercises.json').then(r => r.json()), fetch('data/foods.json').then(r => r.json())]);
