@@ -10,7 +10,7 @@ import fs from 'fs';
 
 await MeshoptDecoder.ready; await MeshoptEncoder.ready; await MeshoptSimplifier.ready;
 const io = new NodeIO().registerExtensions(ALL_EXTENSIONS).registerDependencies({ 'meshopt.decoder': MeshoptDecoder, 'meshopt.encoder': MeshoptEncoder });
-const src = await io.read('/home/claude/charleeh/ecorche/model/ecorche.glb');
+const src = await io.read('./ecorche.glb');
 
 // имя структуры -> группа приложения
 const R = [
@@ -174,6 +174,11 @@ for (const [g, o] of Object.entries(G)) {
   const keep = []; let cut = 0;
   for (let t = 0; t < o.idx.length; t += 3) { if (inB(o.idx[t]) || inB(o.idx[t + 1]) || inB(o.idx[t + 2])) { cut++; continue; } keep.push(o.idx[t], o.idx[t + 1], o.idx[t + 2]); }
   if (cut) { o.idx = keep; console.log('cut', g, cut); }
+}
+if (process.env.DUMP) {
+  const D = {};
+  for (const [g, o] of Object.entries(G)) { if (g === 'skin') continue; const used = new Set(o.idx), P = []; let k = 0; for (const v of used) { if (k++ % 2) continue; P.push(+o.pos[v * 3].toFixed(4), +o.pos[v * 3 + 1].toFixed(4), +o.pos[v * 3 + 2].toFixed(4)); } D[g] = P; }
+  fs.writeFileSync(process.env.DUMP, JSON.stringify(D)); console.log('dumped', Object.keys(D).length);
 }
 const SHP = { head: [10, 2, 140, 9000], handL: [3, 1.2, 6, 5000], handR: [3, 1.2, 6, 5000], footL: [4, 1.6, 8, 3500], footR: [4, 1.6, 8, 3500] };
 G.skin = { pos: [], idx: [] };

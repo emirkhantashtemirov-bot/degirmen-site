@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=13';
+import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=14';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 // грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
@@ -684,7 +684,7 @@ function mountBody() {
     // настоящая анатомическая модель; если не загрузилась (старый телефон, нет сети) - своё тело в стиле атласа
     const old = LS.get('lite3d', 0);
     S.body3d = old ? createBody(el, { ...common, style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c })
-      : createBody(el, { ...common, model: 'model/hero-2.glb', skinId: P().skin || 'atlas',
+      : createBody(el, { ...common, model: heroModel(), skinId: P().skin || 'atlas',
         onError: () => { LS.set('lite3d', 1); if (S.tab == 'hero') { S.body3d?.dispose(); S.body3d = null; mountBody(); } } });
     S.seenIntro = true;
     S.body3d.paint(paintMap());
@@ -693,6 +693,8 @@ function mountBody() {
   } catch (e) { el.innerHTML = `<div class="empty">3D не запустилось на этом устройстве: ${esc(e.message)}</div>`; }
 }
 // форма тела героя: уровни мышц и примерный процент жира
+// 3D-герой: мужская или женская модель по полу из анкеты
+const heroModel = () => P().sex == 'f' ? 'model/hero-f.glb' : 'model/hero-m.glb';
 function bodyFat() {
   const d = P(), h = +d.height || 0, wst = [...S.body].reverse().find(b => +b.waist > 0)?.waist, f = d.sex == 'f';
   if (h && wst) return Math.max(5, Math.min(45, (f ? 76 : 64) - 20 * h / +wst));       // RFM: рост и талия
@@ -1315,7 +1317,7 @@ const A = {
         <button class="b v w" style="margin-top:10px" data-a="pushOn">${S.pushOn ? 'Сохранить время' : 'Включить уведомления'}</button></div>
       <div class="grid2" style="margin-top:10px"><button class="b" data-a="recalib">Калибровка</button><button class="b" data-a="exportData">Мои данные</button></div>
       ${DEMO ? '<a class="b w g" href="./" style="margin-top:10px;text-decoration:none">Выйти из демо</a>' : '<button class="b w g" style="margin-top:10px;color:var(--red)" data-a="logout">Выйти из аккаунта</button>'}
-      <div class="xs mu" style="text-align:center;margin-top:10px">Superhero · v1 · данные видишь только ты<br><a href="privacy.html" target="_blank">Политика данных</a> · <a href="privacy.html#model" target="_blank">3D-модель: Écorché, CC BY-SA 4.0</a> · <a href="/delete-account.html" target="_blank">Удаление аккаунта</a></div>`);
+      <div class="xs mu" style="text-align:center;margin-top:10px">Superhero · v1 · данные видишь только ты<br><a href="privacy.html" target="_blank">Политика данных</a> · <a href="privacy.html#model" target="_blank">3D-модель: MakeHuman (CC0) и Écorché (CC BY-SA 4.0)</a> · <a href="/delete-account.html" target="_blank">Удаление аккаунта</a></div>`);
   },
   theme(el) {
     LS.set('theme', el.dataset.k); applyTheme();
@@ -1798,7 +1800,7 @@ A.ar = async () => {
     $('#arv').srcObject = S.arStream;
   } catch (e) { A.arClose(); return toast(window.SHApp && !SHApp.shareImage ? 'Обнови приложение Superhero - в новой версии есть камера' : 'Нет доступа к камере', 1); }
   S.body3d?.dispose(); S.body3d = null;
-  S.arBody = createBody($('#arStage'), { model: 'model/hero-2.glb', skinId: P().skin || 'atlas', autoRotate: false, noIntro: true, noDisc: true, noAura: true, dist: 7, ty: 1.2, pan: true });
+  S.arBody = createBody($('#arStage'), { model: heroModel(), skinId: P().skin || 'atlas', autoRotate: false, noIntro: true, noDisc: true, noAura: true, dist: 7, ty: 1.2, pan: true });
   S.arBody.paint(paintMap()); S.arBody.shape?.(heroShape());
 };
 A.arClose = () => {

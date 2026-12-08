@@ -239,7 +239,14 @@ function fiberMap() {
 function glowMat() {
   return new THREE.ShaderMaterial({
     uniforms: { col: { value: new THREE.Color(1, 0.6, 0.2) }, k: { value: 0 }, t: { value: 0 }, wave: { value: 0 }, scan: { value: -1 }, grow: { value: 0 } },
-    vertexShader: `uniform float grow; varying vec3 vN; varying vec3 vV; varying float vY; void main(){ vec4 w = modelMatrix * vec4(position + normal*(0.004 + grow), 1.0); vY = w.y; vec4 mv = viewMatrix * w; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+    vertexShader: `uniform float grow; varying vec3 vN; varying vec3 vV; varying float vY;
+#ifdef HASW
+attribute float _grow;
+#define GW _grow
+#else
+#define GW 1.0
+#endif
+void main(){ vec4 w = modelMatrix * vec4(position + normal*(0.004 + grow*GW), 1.0); vY = w.y; vec4 mv = viewMatrix * w; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `uniform vec3 col; uniform float k; uniform float t; uniform float wave; uniform float scan; varying vec3 vN; varying vec3 vV; varying float vY;
       void main(){
         float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
@@ -255,9 +262,10 @@ function glowMat() {
 }
 
 // рост мышцы: униформа uGrow сдвигает поверхность наружу по нормали
-function growify(mat, U) {
-  mat.onBeforeCompile = sh => { sh.uniforms.uGrow = U; sh.vertexShader = 'uniform float uGrow;\n' + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normal * uGrow;'); };
-  mat.customProgramCacheKey = () => 'grow';
+// hw: у сетки есть вес роста по вершинам (_grow) - у краёв мышцы рост гаснет, швов между группами нет
+function growify(mat, U, hw) {
+  mat.onBeforeCompile = sh => { sh.uniforms.uGrow = U; sh.vertexShader = 'uniform float uGrow;\n' + (hw ? 'attribute float _grow;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normal * uGrow' + (hw ? ' * _grow' : '') + ';'); };
+  mat.customProgramCacheKey = () => 'grow' + (hw ? 'w' : '');
   return mat;
 }
 // мягкая точка для искр
@@ -391,11 +399,13 @@ export function createBody(el, opt = {}) {
         if (!o.isMesh) return;
         const m = o.name; o.castShadow = true; o.receiveShadow = false;
         if (m === 'bone' || m === 'skin') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: m === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); boneMats.push(o.material); return; }
+        if (m === 'top') { o.material = new THREE.MeshPhysicalMaterial({ color: 0x24201d, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x6a5a4a), envMapIntensity: 0.5 }); return; }
         if (!MUSCLES.includes(m)) { o.material = mk(m === 'tract' ? 0xe9dfcf : 0xb8705f); if (m === 'tract') o.material.clearcoat = 0.1; return; }
         // сетки сжаты (KHR_mesh_quantization): у узла свой масштаб, рост задаём в метрах мира
         const ws = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
-        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; growify(mats[m], grow[m]); o.material = mats[m]; o.userData.m = m; meshes.push(o);
-        glows[m] = glowMat(); glows[m].uniforms.grow = grow[m];
+        const hw = !!o.geometry.attributes._grow;
+        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; growify(mats[m], grow[m], hw); o.material = mats[m]; o.userData.m = m; meshes.push(o);
+        glows[m] = glowMat(); if (hw) { glows[m].defines = { HASW: 1 }; glows[m].needsUpdate = true; } glows[m].uniforms.grow = grow[m];
         const gl = new THREE.Mesh(o.geometry, glows[m]); gl.visible = false; gl.renderOrder = 2; o.add(gl); o.userData.glow = gl;
         // якорь подписи: центр и средняя нормаль правой половины (x > 0)
         const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, c = V(0, 0, 0), n = V(0, 0, 0); let k = 0;
