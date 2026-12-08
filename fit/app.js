@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=11';
+import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=12';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 // грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
@@ -58,6 +58,7 @@ function toast(t, err) {
   document.body.appendChild(d); setTimeout(() => { d.style.opacity = 0; d.style.transition = '.3s'; }, 2300); setTimeout(() => d.remove(), 2700);
 }
 const IC = {
+  skin: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><path d="M6 3h12l4 6-10 12L2 9z"/><path d="M2 9h20M12 21 8 9l4-6 4 6z"/></svg>',
   mic: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="2" width="6" height="12" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/></svg>',
   bar: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M3 7V5a2 2 0 0 1 2-2h2M17 3h2a2 2 0 0 1 2 2v2M21 17v2a2 2 0 0 1-2 2h-2M7 21H5a2 2 0 0 1-2-2v-2M7 8v8M10 8v8M13 8v8M17 8v8"/></svg>',
   hero: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="4.5" r="2.5"/><path d="M5 9l7 1 7-1M12 10v5M9 22l3-7 3 7"/></svg>',
@@ -551,7 +552,7 @@ function heroHtml() {
   return `<div class="hhd"><div class="sp"><small>${RANKS[rk]} · ${t(S.side == 'back' ? 'вид сзади' : 'вид спереди')}</small><div class="nm">${esc(S.prof?.nick || 'Герой')}</div></div><span class="mtag mt mt${metalIdx(hl)}">${METAL[metalIdx(hl)]} · ${hl}</span></div>
   <div class="hxp"><i style="width:${pct}%"></i></div><div class="hxpl"><span>${t('Уровень {n}', { n: hl })}</span><span>${t('{a} / {b} опыта', { a: nf(xp), b: nf(b) })}</span></div>
   <div class="stage" id="stage"><div class="co hid" id="co"><svg id="coSvg"></svg><div id="coL"></div></div><div class="ov">
-    <div class="side"><button class="ib" data-a="settings" aria-label="Настройки">${IC.gear}</button><button class="ib" data-a="view" aria-label="Повернуть">${IC.rot}</button><button class="ib" data-a="shareCard" aria-label="Поделиться">${IC.share}</button></div>
+    <div class="side"><button class="ib" data-a="settings" aria-label="Настройки">${IC.gear}</button><button class="ib" data-a="view" aria-label="Повернуть">${IC.rot}</button><button class="ib" data-a="skins" aria-label="Облик героя">${IC.skin}</button><button class="ib" data-a="ar" aria-label="Герой в комнате">${IC.cam}</button><button class="ib" data-a="shareCard" aria-label="Поделиться">${IC.share}</button></div>
     <div class="leg">${legend}</div>
     <div class="modes seg">${[['lvl', t('Рейтинг')], ['rec', t('Восстановление')], ['vol', t('Объём')]].map(([k, l]) => `<button class="chip ${S.mode == k ? 'on' : ''}" data-a="mode" data-k="${k}">${l}${k == 'rec' && tired && S.mode != 'rec' ? ' <span class="rdot"></span>' : ''}</button>`).join('')}</div>
   </div></div>
@@ -1615,13 +1616,19 @@ function showResult(res, nsets) {
   const ups = (res.muscles || []).filter(m => m.lv > m.lv0), heroUp = res.hero > res.hero0;
   S.flashAfter = (res.muscles || []).slice(0, 8).map(m => m.m);
   S.tab = 'hero'; render();
+  const newSkins = skinsCheck();
+  if (heroUp) reward('level', `${res.hero}`, 'Новый уровень героя', 'Тело стало сильнее - посмотри, как выросли мышцы');
+  else if ((res.prs || []).length) reward('pr', '★', 'Личный рекорд', res.prs.map(p => `${exName(p.ex)}: ${nf(p.w, 1)}×${p.reps}`).slice(0, 2).join(' · '));
+  else if (ups.length) reward('level', `${ups[0].lv}`, `${MN[ups[0].m]}: новый уровень`, ups.length > 1 ? `и ещё ${ups.length - 1} ${plural(ups.length - 1, 'мышца', 'мышцы', 'мышц')}` : 'Продолжай в том же духе');
+  if (newSkins.length) setTimeout(() => reward('skin', '◆', `Новый облик: ${SKIN_INFO[newSkins[0]].n}`, 'Надень его в «Облик героя»'), heroUp || ups.length || (res.prs || []).length ? 2600 : 0);
   sheet(`<div style="text-align:center"><div class="xs mu">${res.day ? 'Добавлено к тренировке дня' : 'Тренировка завершена'} · ${nsets} подходов</div><div class="big pop" style="font-size:52px;margin:6px 0" data-cnt="${res.xp}" data-pre="+" data-post=" XP">+0 XP</div>
     ${heroUp ? `<div class="lvup pop" style="font-size:16px">ГЕРОЙ ДОСТИГ ${res.hero} УРОВНЯ</div>` : ''}</div>
     ${res.tips ? `<div class="hint dn" style="white-space:pre-line;margin-bottom:10px">${esc(res.tips)}</div>` : ''}
     ${ups.length ? `<div class="card" style="border-color:#d6c3a055"><h3>Новый уровень</h3>${ups.map(m => `<div class="res-m"><span class="dot" style="background:${lvColor(m.lv)[1]}"></span><span class="sp">${MN[m.m]}</span><span class="lvup">${m.lv0} → ${m.lv}</span></div>`).join('')}</div>` : ''}
     ${(res.prs || []).length ? `<div class="card"><h3>Личные рекорды</h3>${res.prs.map(p => `<div class="res-m"><span class="sp">${esc(exName(p.ex))}</span><b>${nf(p.w, 1)}×${p.reps}</b><span class="xs mu">≈${nf(p.e1rm)} кг</span></div>`).join('')}</div>` : ''}
     <div class="card"><h3>Опыт по мышцам</h3>${(res.muscles || []).slice(0, 10).map(m => `<div class="res-m"><span class="sp sm">${MN[m.m]}</span><div class="bar gold" style="width:40%"><i style="width:${Math.min(100, m.gain / Math.max(...res.muscles.map(x => x.gain)) * 100)}%"></i></div><b class="sm" style="width:46px;text-align:right">+${nf(m.gain)}</b></div>`).join('')}</div>
-    <div class="grid2"><button class="b" data-a="shareCard">${IC.share} Поделиться</button><button class="b p" data-a="closeSh">Круто!</button></div>`);
+    <div class="grid2"><button class="b" data-a="storyRes">${IC.share} Сторис</button><button class="b p" data-a="closeSh">Круто!</button></div>`);
+  S.lastRes = { res, n: nsets };
   vib([30, 60, 30, 60, 80]);
 }
 
@@ -1647,11 +1654,109 @@ async function shareCard() {
   x.fillStyle = '#cfc6b8'; x.font = 'italic 500 42px "Cormorant Garamond", serif'; x.fillText(top.map(([m, l]) => `${MN[m]} ${l}`).join('   ·   '), 540, 1750);
   x.fillStyle = '#d6c3a0'; x.font = '700 32px Manrope, sans-serif'; x.fillText(`${nf(sp.total)} ${t('очков')}  ·  ${t('{p} место из {n} среди друзей', { p: me.pl, n: board('fr').length })}`, 540, 1810);
   x.fillStyle = '#6f665b'; x.font = '600 28px Manrope, sans-serif'; x.fillText('degirmen-navoi.kz/fit', 540, 1880);
-  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
-  const file = new File([blob], 'superhero.png', { type: 'image/png' });
-  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: 'Мой герой в Superhero' }); return; } } catch (e) { if (e.name == 'AbortError') return; }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'superhero.png'; a.click();
+  await shareCanvas(c, 'superhero.png', 'Мой герой в Superhero');
 }
+// поделиться картинкой: в APK - системное окно, в браузере - share или скачивание
+async function shareCanvas(c, name, text) {
+  if (window.SHApp?.shareImage) { try { SHApp.shareImage(c.toDataURL('image/png'), text || ''); return; } catch (e) { } }
+  const blob = await new Promise(r => c.toBlob(r, 'image/png'));
+  const file = new File([blob], name, { type: 'image/png' });
+  try { if (navigator.canShare?.({ files: [file] })) { await navigator.share({ files: [file], title: text || 'Superhero' }); return; } } catch (e) { if (e.name == 'AbortError') return; }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+}
+// ================= СТОРИС 9:16: итог тренировки и недели =================
+function storyBase(title) {
+  const c = document.createElement('canvas'); c.width = 1080; c.height = 1920; const x = c.getContext('2d');
+  const g = x.createRadialGradient(540, 760, 60, 540, 900, 1200); g.addColorStop(0, '#2a221c'); g.addColorStop(0.6, '#120f0d'); g.addColorStop(1, '#050404'); x.fillStyle = g; x.fillRect(0, 0, 1080, 1920);
+  // тонкая золотая рамка
+  x.strokeStyle = '#d6c3a033'; x.lineWidth = 2; x.strokeRect(36, 36, 1008, 1848);
+  x.textAlign = 'center'; x.fillStyle = '#9b8f80'; x.font = '700 30px Manrope, sans-serif';
+  x.fillText(`S U P E R H E R O   ·   ${title}   ·   ${new Date().toLocaleDateString(LANG == 'ru' ? 'ru-RU' : LANG, { day: 'numeric', month: 'long' }).toUpperCase()}`, 540, 112);
+  return { c, x };
+}
+async function storyHero(x, y0, h) {
+  if (!S.body3d) return;
+  try { await S.body3d.ready; } catch (e) { }
+  const shot = S.body3d.shot(); if (!shot) return;
+  const img = new Image(); img.src = shot; await img.decode();
+  // обрезаем пустоту вокруг героя по прозрачности
+  const t = document.createElement('canvas'), sc = 0.25; t.width = img.width * sc | 0; t.height = img.height * sc | 0; const tx = t.getContext('2d'); tx.drawImage(img, 0, 0, t.width, t.height);
+  const D = tx.getImageData(0, 0, t.width, t.height).data; let x0 = t.width, x1 = 0, y1 = 0, yy0 = t.height;
+  for (let y = 0; y < t.height; y++) for (let i = 0; i < t.width; i++) if (D[(y * t.width + i) * 4 + 3] > 40) { if (i < x0) x0 = i; if (i > x1) x1 = i; if (y < yy0) yy0 = y; if (y > y1) y1 = y; }
+  if (x1 <= x0) { x0 = 0; yy0 = 0; x1 = t.width; y1 = t.height; }
+  const sx = x0 / sc, sy = yy0 / sc, sw = (x1 - x0 + 1) / sc, sh = (y1 - yy0 + 1) / sc;
+  const k = Math.min(980 / sw, h / sh), iw = sw * k, ih = sh * k; x.drawImage(img, sx, sy, sw, sh, (1080 - iw) / 2, y0 + (h - ih) / 2, iw, ih);
+}
+function storyStats(x, y, L) {
+  const w = 1080 / L.length;
+  L.forEach(([v, l], i) => { const cx = w * i + w / 2; x.fillStyle = '#f3ece2'; x.font = '700 64px "Cormorant Garamond", serif'; x.fillText(v, cx, y); x.fillStyle = '#9b8f80'; x.font = '600 26px Manrope, sans-serif'; x.fillText(l, cx, y + 44); });
+}
+async function storyWorkout(res, nsets) {
+  await document.fonts.ready;
+  const { c, x } = storyBase('ТРЕНИРОВКА');
+  await storyHero(x, 160, 1100);
+  const gold = x.createLinearGradient(300, 1290, 780, 1390); gold.addColorStop(0, '#a5772e'); gold.addColorStop(0.5, '#f6dc96'); gold.addColorStop(1, '#a5772e');
+  x.fillStyle = gold; x.font = '700 170px "Cormorant Garamond", serif'; x.fillText(`+${nf(res.xp)}`, 540, 1400);
+  x.fillStyle = '#cfc6b8'; x.font = '600 32px Manrope, sans-serif'; x.fillText('ОПЫТА', 540, 1450);
+  storyStats(x, 1570, [[String(nsets), plural(nsets, 'подход', 'подхода', 'подходов')], [String((res.prs || []).length), 'рекордов'], [String(res.hero || heroLevel()), 'уровень героя']]);
+  const top = (res.muscles || []).slice(0, 3).map(m => `${MN[m.m]} +${nf(m.gain)}`).join('   ·   ');
+  x.fillStyle = '#d6c3a0'; x.font = 'italic 500 42px "Cormorant Garamond", serif'; if (top) x.fillText(top, 540, 1720);
+  if ((res.prs || []).length) { const p = res.prs[0]; x.fillStyle = '#ff9a6a'; x.font = '700 32px Manrope, sans-serif'; x.fillText(`Рекорд: ${exName(p.ex)} ${nf(p.w, 1)}×${p.reps}`, 540, 1780); }
+  x.fillStyle = '#6f665b'; x.font = '600 28px Manrope, sans-serif'; x.fillText('degirmen-navoi.kz/fit', 540, 1860);
+  await shareCanvas(c, 'superhero-workout.png', 'Моя тренировка в Superhero');
+}
+async function storyWeek() {
+  await document.fonts.ready;
+  if (!S.body3d) { S.tab = 'hero'; render(); await new Promise(r => setTimeout(r, 900)); }
+  const { c, x } = storyBase('НЕДЕЛЯ');
+  await storyHero(x, 160, 1080);
+  const wk0 = Date.now() - 7 * 864e5, W = S.works.filter(w => new Date(w.started_at) >= wk0), xp = W.reduce((a, w) => a + (+w.xp || 0), 0);
+  const sets = S.sets.filter(s => new Date(s.at) >= wk0 && isEff(s)).length, wk = weekly();
+  const gold = x.createLinearGradient(300, 1290, 780, 1390); gold.addColorStop(0, '#a5772e'); gold.addColorStop(0.5, '#f6dc96'); gold.addColorStop(1, '#a5772e');
+  x.fillStyle = gold; x.font = '700 150px "Cormorant Garamond", serif'; x.fillText(`${nf(xp)} XP`, 540, 1390);
+  x.fillStyle = '#cfc6b8'; x.font = '600 32px Manrope, sans-serif'; x.fillText('ЗА 7 ДНЕЙ', 540, 1440);
+  const me = (S.board?.list || []).slice().sort((a, b) => b.wk - a.wk), pl = me.findIndex(z => z.me) + 1;
+  storyStats(x, 1560, [[String(W.length), plural(W.length, 'тренировка', 'тренировки', 'тренировок')], [String(sets), 'рабочих подходов'], [pl && me.length > 1 ? `${pl}/${me.length}` : String(heroLevel()), pl && me.length > 1 ? 'место в дуэли' : 'уровень героя']]);
+  const top = Object.entries(wk).filter(([m]) => !MINOR.has(m)).sort((a, b) => b[1] - a[1]).slice(0, 3).map(([m, v]) => `${MN[m]} ${nf(v, 0)}`).join('   ·   ');
+  x.fillStyle = '#d6c3a0'; x.font = 'italic 500 42px "Cormorant Garamond", serif'; if (top) x.fillText(top + ' подх.', 540, 1710);
+  x.fillStyle = '#6f665b'; x.font = '600 28px Manrope, sans-serif'; x.fillText('degirmen-navoi.kz/fit', 540, 1860);
+  await shareCanvas(c, 'superhero-week.png', 'Моя неделя в Superhero');
+}
+A.storyWeek = () => storyWeek().catch(e => toast(e.message, 1));
+A.storyRes = () => S.lastRes && storyWorkout(S.lastRes.res, S.lastRes.n).catch(e => toast(e.message, 1));
+
+// ================= ГЕРОЙ В КОМНАТЕ (камера + герой поверх) =================
+A.ar = async () => {
+  if (!navigator.mediaDevices?.getUserMedia) return toast('Камера недоступна на этом устройстве', 1);
+  const el = document.createElement('div'); el.id = 'ar'; el.className = 'ar';
+  el.innerHTML = `<video id="arv" autoplay playsinline muted></video><div id="arStage" class="ar-st"></div>
+    <div class="ar-top"><button class="ib" data-a="arClose" aria-label="Закрыть">${IC.x}</button><span class="xs">Палец - повернуть, два пальца - размер и сдвиг</span></div>
+    <div class="ar-bot"><button class="ar-shot" data-a="arShot" aria-label="Сделать снимок"><i></i></button></div>`;
+  document.body.appendChild(el); document.body.classList.add('noscroll');
+  try {
+    S.arStream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: { ideal: 'environment' }, width: { ideal: 1920 }, height: { ideal: 1080 } }, audio: false });
+    $('#arv').srcObject = S.arStream;
+  } catch (e) { A.arClose(); return toast(window.SHApp && !SHApp.shareImage ? 'Обнови приложение Superhero - в новой версии есть камера' : 'Нет доступа к камере', 1); }
+  S.body3d?.dispose(); S.body3d = null;
+  S.arBody = createBody($('#arStage'), { model: 'model/hero-1.glb', skinId: P().skin || 'atlas', autoRotate: false, noIntro: true, noDisc: true, noAura: true, dist: 7, ty: 1.2, pan: true });
+  S.arBody.paint(paintMap()); S.arBody.shape?.(heroShape());
+};
+A.arClose = () => {
+  S.arStream?.getTracks().forEach(t => t.stop()); S.arStream = null;
+  S.arBody?.dispose(); S.arBody = null; $('#ar')?.remove(); document.body.classList.remove('noscroll'); render();
+};
+A.arShot = async () => {
+  const v = $('#arv'), cv = $('#arStage canvas'); if (!v || !cv) return;
+  const W = 1080, H = 1920, c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
+  // видео как на экране (обрезка по центру)
+  const vw = v.videoWidth || W, vh = v.videoHeight || H, k = Math.max(W / vw, H / vh); x.drawImage(v, (W - vw * k) / 2, (H - vh * k) / 2, vw * k, vh * k);
+  const img = new Image(); img.src = S.arBody.shot(); await img.decode();
+  const k2 = Math.max(W / img.width, H / img.height); x.drawImage(img, (W - img.width * k2) / 2, (H - img.height * k2) / 2, img.width * k2, img.height * k2);
+  x.fillStyle = '#ffffffcc'; x.font = '700 30px Manrope, sans-serif'; x.textAlign = 'center'; x.fillText('S U P E R H E R O', W / 2, H - 70);
+  $('#ar').classList.add('flash'); setTimeout(() => $('#ar')?.classList.remove('flash'), 250); vib(15); sfx('pr');
+  await shareCanvas(c, 'superhero-ar.png', 'Мой герой в Superhero');
+};
+
 
 // ---------- события ----------
 document.addEventListener('click', e => {
@@ -2437,6 +2542,72 @@ A.authReset = async () => {
 document.addEventListener('focusin', e => { const f = e.target.closest?.('.afl'); if (f) f.classList.remove('err'); });
 
 
+
+// ================= НАГРАДЫ: искры на герое, медаль, вибрация, звук интерфейса =================
+let AC = null;
+function sfx(kind) {
+  // короткий «вжух» и звон без мелодии: шум + один затухающий тон
+  try {
+    if (P().sound === false) return;
+    AC = AC || new (window.AudioContext || window.webkitAudioContext)(); const a = AC, t0 = a.currentTime;
+    const n = a.createBufferSource(), b = a.createBuffer(1, a.sampleRate * 0.5, a.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < d.length; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / d.length, 2);
+    const f = a.createBiquadFilter(); f.type = 'bandpass'; f.frequency.setValueAtTime(600, t0); f.frequency.exponentialRampToValueAtTime(4200, t0 + 0.4); f.Q.value = 0.8;
+    const g = a.createGain(); g.gain.setValueAtTime(0.0001, t0); g.gain.exponentialRampToValueAtTime(0.25, t0 + 0.06); g.gain.exponentialRampToValueAtTime(0.0001, t0 + 0.5);
+    n.buffer = b; n.connect(f).connect(g).connect(a.destination); n.start(t0);
+    const o = a.createOscillator(), og = a.createGain(); o.type = 'sine'; o.frequency.value = kind == 'pr' ? 1320 : kind == 'duel' ? 990 : 1180;
+    og.gain.setValueAtTime(0.0001, t0 + 0.32); og.gain.exponentialRampToValueAtTime(0.12, t0 + 0.34); og.gain.exponentialRampToValueAtTime(0.0001, t0 + 1.4);
+    o.connect(og).connect(a.destination); o.start(t0 + 0.3); o.stop(t0 + 1.5);
+  } catch (e) { }
+}
+function reward(kind, big, title, sub) {
+  $('#rw')?.remove();
+  const el = document.createElement('div'); el.id = 'rw'; el.className = 'rw ' + kind;
+  el.innerHTML = `<div class="rw-in"><div class="coin"><div class="face"><b>${esc(big)}</b></div><div class="shine"></div></div><div class="rw-t">${esc(title)}</div><div class="rw-s">${esc(sub || '')}</div><button class="b p" data-a="rwClose">Забрать</button></div>`;
+  document.body.appendChild(el); requestAnimationFrame(() => el.classList.add('on'));
+  vib(kind == 'pr' ? [20, 50, 20, 50, 120] : [40, 70, 40, 70, 160]); sfx(kind);
+  const go = () => S.body3d?.celebrate?.(kind);
+  if (S.body3d?.ready) S.body3d.ready.then(() => setTimeout(go, 150)); else go();
+}
+A.rwClose = () => { const el = $('#rw'); if (!el) return; el.classList.remove('on'); setTimeout(() => el.remove(), 300); };
+
+// ================= ОБЛИК ГЕРОЯ (скины за достижения) =================
+const SKIN_INFO = {
+  atlas: { n: 'Атлас', d: 'Классический анатомический', ok: () => true },
+  bronze: { n: 'Бронза', d: 'Уровень героя 5', ok: () => heroLevel() >= 5 },
+  steel: { n: 'Сталь', d: 'Уровень героя 10', ok: () => heroLevel() >= 10 },
+  gold: { n: 'Золото', d: 'Уровень героя 20', ok: () => heroLevel() >= 20 },
+  obsidian: { n: 'Обсидиан', d: 'Уровень героя 30', ok: () => heroLevel() >= 30 },
+  flame: { n: 'Пламя', d: '4 недели подряд по 2+ тренировки', ok: () => weekStreak() >= 4 },
+  champion: { n: 'Чемпион', d: 'Выиграй недельную дуэль с другом', ok: () => !!LS.get('champ', 0) },
+  legend: { n: 'Легенда', d: 'Ранг «Легенда» по силе', ok: () => rankIdx() >= 5 }
+};
+const SKIN_COL = { atlas: '#efe6d6', bronze: '#b57d4c', steel: '#9fb0c4', gold: '#e0b85a', obsidian: '#2a2428', flame: '#ff7a2a', champion: '#9a6cff', legend: '#f3d98a' };
+// недели подряд, где было 2+ тренировки (текущая неделя не обязательна, если ещё идёт)
+function weekStreak() {
+  const wk = d => { const x = new Date(d); x.setHours(0, 0, 0, 0); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.getTime(); };
+  const cnt = {}; for (const w of S.works) { const k = wk(w.started_at); cnt[k] = (cnt[k] || 0) + 1; }
+  let n = 0, k = wk(Date.now()); if ((cnt[k] || 0) < 2) k -= 7 * 864e5;
+  while ((cnt[k] || 0) >= 2) { n++; k -= 7 * 864e5; }
+  return n;
+}
+// какие облики открылись впервые
+function skinsCheck() {
+  const seen = LS.get('skinsSeen', ['atlas']), now = Object.keys(SKIN_INFO).filter(k => SKIN_INFO[k].ok()), fresh = now.filter(k => !seen.includes(k));
+  if (fresh.length) LS.set('skinsSeen', [...new Set([...seen, ...fresh])]);
+  return fresh;
+}
+A.skins = () => {
+  const cur = P().skin || 'atlas';
+  sheet(`<h2>Облик героя</h2><div class="mu sm" style="margin:6px 0 12px">Открывается за уровни, серии тренировок и победы в дуэлях.</div>
+    <div class="skins">${Object.entries(SKIN_INFO).map(([k, v]) => { const ok = v.ok(); return `<button class="skn ${k == cur ? 'on' : ''} ${ok ? '' : 'lock'}" data-a="skinSet" data-k="${k}" ${ok ? '' : 'aria-disabled="true"'}><i style="background:${SKIN_COL[k]}"></i><b>${v.n}</b><span>${ok ? (k == cur ? 'надет' : 'открыт') : '🔒 ' + v.d}</span></button>`; }).join('')}</div>`);
+};
+A.skinSet = async el => {
+  const k = el.dataset.k; if (!SKIN_INFO[k]?.ok()) return toast(SKIN_INFO[k]?.d || '', 1);
+  S.body3d?.skin?.(k); vib(10);
+  document.querySelectorAll('.skn').forEach(b => b.classList.toggle('on', b.dataset.k == k));
+  try { await DB.saveProfile({ ...P(), skin: k }); } catch (e) { toast(e.message, 1); }
+};
 // ================= СОН И САМОЧУВСТВИЕ =================
 const FEEL = ['', 'Разбит', 'Устал', 'Нормально', 'Бодро', 'Огонь'];
 function todayBody() { return S.body.find(b => b.d == dkey()) || null; }
@@ -2578,9 +2749,21 @@ async function boardLoad(force) {
     if (DEMO) S.board = { list: [{ id: 'me', nick: S.prof?.nick || 'Герой', level: heroLevel(), wk: 640, pwk: 900, n: 3, me: true }, { id: 'a', nick: 'Аким', level: 14, wk: 720, pwk: 650, n: 3 }, { id: 'b', nick: 'Абылай', level: 9, wk: 310, pwk: 980, n: 2 }], code: 'DEMO42' };
     else { const [b, c] = await Promise.all([sb.rpc('fit_friends_board'), S.fcode ? Promise.resolve({ data: S.fcode }) : sb.rpc('fit_friend_code')]); if (b.error) throw b.error; S.board = b.data; S.fcode = c.data; S.board.code = c.data; }
     S.boardAt = Date.now();
+    duelRewards();
   } catch (e) { S.board = S.board || { list: [], err: 1 }; }
   S.boardBusy = 0;
   setTimeout(() => { if (S.tab == 'prog' && !$('#sh')) { const y = scrollY; render(); scrollTo(0, y); } }, 0);
+}
+// награды дуэлей: победа прошлой недели (облик «Чемпион») и лидерство в текущей
+function duelRewards() {
+  const L = S.board?.list || []; if (L.length < 2) return;
+  const me = L.find(x => x.me); if (!me) return;
+  const wk = String(S.board.week || '').slice(0, 10);
+  if (+me.pwk > 0 && +me.pwk >= Math.max(...L.map(x => +x.pwk)) && LS.get('champW', '') != wk) {
+    LS.set('champW', wk); const first = !LS.get('champ', 0); LS.set('champ', 1);
+    return setTimeout(() => reward('duel', '♛', 'Победа в дуэли недели', first ? 'Открыт облик «Чемпион»' : 'Ты снова лучший среди друзей'), 400);
+  }
+  if (+me.wk > 0 && +me.wk >= Math.max(...L.map(x => +x.wk)) && LS.get('leadW', '') != wk) { LS.set('leadW', wk); setTimeout(() => reward('duel', '1', 'Ты лидер недели', 'Удержи первое место до воскресенья'), 400); }
 }
 function duelCard() {
   if (!S.user && !DEMO) return '';
@@ -2596,7 +2779,7 @@ function duelCard() {
   }
   return `<div class="card"><div class="row"><h3 class="sp">Дуэли недели</h3><button class="b s" data-a="friendAdd">${IC.plus} Друг</button></div>${head}
     ${L.length > 1 ? L.map((x, k) => `<div class="row" style="margin-top:10px;${x.me ? 'font-weight:800' : ''}"><span style="width:22px;color:${k == 0 ? 'var(--gold)' : 'var(--mu)'}">${k + 1}</span><div class="sp"><div class="row"><span class="sp">${esc(x.nick)}${x.me ? ' (ты)' : ''} <span class="xs mu">ур. ${x.level || 1}</span></span><b class="sm">${nf(x.wk)} XP</b></div><div class="bar" style="height:5px;margin-top:4px"><i style="width:${Math.round(x.wk / max * 100)}%;background:${x.me ? 'var(--gold)' : 'var(--mu)'}"></i></div><div class="xs mu" style="margin-top:2px">${x.n} трен. на этой неделе · прошлая ${nf(x.pwk)} XP</div></div>${!x.me && !DEMO ? `<button class="ib" style="width:28px;height:28px" data-a="friendRm" data-k="${x.id}" aria-label="Убрать">${IC.x}</button>` : ''}</div>`).join('') : ''}
-    <div class="xs mu" style="margin-top:12px">Твой код: <b style="color:var(--tx);letter-spacing:1px">${esc(S.board.code || '...')}</b> · <span data-a="friendShare" style="color:var(--gold);font-weight:700;cursor:pointer">отправить другу</span></div></div>`;
+    <div class="row" style="margin-top:12px"><div class="xs mu sp">Твой код: <b style="color:var(--tx);letter-spacing:1px">${esc(S.board.code || '...')}</b> · <span data-a="friendShare" style="color:var(--gold);font-weight:700;cursor:pointer">отправить другу</span></div><button class="b s" data-a="storyWeek">${IC.share} Сторис недели</button></div></div>`;
 }
 A.friendAdd = () => sheet(`<h2>Добавить друга</h2><div class="mu sm" style="margin:6px 0 12px">Попроси у друга код из «Прогресс → Дуэли недели» или отправь ему свой.</div><input class="in" id="frc" placeholder="Код друга, например KMK8VM" autocapitalize="characters" data-k13="friendGo"><button class="b p w" style="margin-top:10px" data-a="friendGo">Добавить</button><button class="b g w" style="margin-top:8px" data-a="friendShare">Отправить свой код</button>`);
 A.friendGo = async () => {
@@ -2622,7 +2805,7 @@ async function friendFromLink() {
   if (data?.ok) toast(`${data.nick} теперь в твоих дуэлях`); else if (data?.err == 'not_found') toast('Код приглашения не найден', 1);
 }
 
-if (new URLSearchParams(location.search).has('demo')) window.SH = S;   // для проверок в демо
+if (new URLSearchParams(location.search).has('demo')) { window.SH = S; window.SHA = A; setTimeout(() => { window.SHrw = reward; }, 0); }   // для проверок в демо
 async function boot() {
   try {
     const [ex, fd] = await Promise.all([fetch('data/exercises.json').then(r => r.json()), fetch('data/foods.json').then(r => r.json())]);

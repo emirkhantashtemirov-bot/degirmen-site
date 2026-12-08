@@ -43,6 +43,7 @@ public class MainActivity extends Activity {
     private static final String HOST = "degirmen-navoi.kz";
     private static final int PICK = 7;
     private static final int VOICE = 8;
+    private android.webkit.PermissionRequest camReq;   // запрос камеры от страницы (герой в комнате)
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
     private Uri photoUri;
@@ -88,6 +89,17 @@ public class MainActivity extends Activity {
             public void onGeolocationPermissionsShowPrompt(String origin, android.webkit.GeolocationPermissions.Callback cb) {
                 boolean ok = origin != null && origin.contains(HOST) && (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) == PackageManager.PERMISSION_GRANTED || checkSelfPermission(Manifest.permission.ACCESS_COARSE_LOCATION) == PackageManager.PERMISSION_GRANTED);
                 cb.invoke(origin, ok, false);
+            }
+            // камера для «героя в комнате»: только для нашего сайта и только видео
+            @Override
+            public void onPermissionRequest(android.webkit.PermissionRequest r) {
+                runOnUiThread(() -> {
+                    boolean ours = r.getOrigin() != null && String.valueOf(r.getOrigin()).contains(HOST);
+                    boolean video = java.util.Arrays.asList(r.getResources()).contains(android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE);
+                    if (!ours || !video) { r.deny(); return; }
+                    if (checkSelfPermission(Manifest.permission.CAMERA) == PackageManager.PERMISSION_GRANTED) r.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE});
+                    else { camReq = r; requestPermissions(new String[]{Manifest.permission.CAMERA}, 6); }
+                });
             }
             @Override
             public boolean onShowFileChooser(WebView v, ValueCallback<Uri[]> cb, FileChooserParams p) {
@@ -154,6 +166,10 @@ public class MainActivity extends Activity {
     @Override
     public void onRequestPermissionsResult(int req, String[] perms, int[] res) {
         super.onRequestPermissionsResult(req, perms, res);
+        if (req == 6 && camReq != null) {
+            if (res.length > 0 && res[0] == PackageManager.PERMISSION_GRANTED) camReq.grant(new String[]{android.webkit.PermissionRequest.RESOURCE_VIDEO_CAPTURE}); else camReq.deny();
+            camReq = null; return;
+        }
         if (TrackService.wanted(this)) TrackService.poke(this);
         js("perm");
     }
@@ -271,7 +287,22 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(Math.max(10, Math.min(ms, 1500)), VibrationEffect.DEFAULT_AMPLITUDE)); else v.vibrate(ms);
         }
         @JavascriptInterface
-        public String version() { return "3"; }
+        public String version() { return "4"; }
+        // поделиться картинкой (сторис, фото героя): base64 PNG/JPEG -> файл в кэше -> системное «Поделиться»
+        @JavascriptInterface
+        public void shareImage(String b64, String text) {
+            try {
+                byte[] bytes = android.util.Base64.decode(b64.substring(b64.indexOf(',') + 1), android.util.Base64.DEFAULT);
+                java.io.File dir = new java.io.File(getCacheDir(), "photos"); dir.mkdirs();
+                java.io.File f = new java.io.File(dir, "superhero-" + System.currentTimeMillis() + ".png");
+                try (java.io.FileOutputStream o = new java.io.FileOutputStream(f)) { o.write(bytes); }
+                Uri u = androidx.core.content.FileProvider.getUriForFile(MainActivity.this, "kz.degirmen.superhero.app.files", f);
+                Intent i = new Intent(Intent.ACTION_SEND); i.setType("image/png"); i.putExtra(Intent.EXTRA_STREAM, u);
+                if (text != null && !text.isEmpty()) i.putExtra(Intent.EXTRA_TEXT, text);
+                i.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION);
+                runOnUiThread(() -> startActivity(Intent.createChooser(i, "Поделиться")));
+            } catch (Exception e) { }
+        }
         // голосовой ввод через системное распознавание речи (Google), язык - русский
         @JavascriptInterface
         public boolean listen(String prompt) {

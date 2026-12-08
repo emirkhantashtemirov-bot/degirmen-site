@@ -296,8 +296,8 @@ export function createBody(el, opt = {}) {
   const DIST = opt.dist || 4.6;
   cam.position.set(0, 1.0, DIST);
   const ctl = new OrbitControls(cam, renderer.domElement);
-  ctl.target.set(0, 0.97, 0); ctl.enablePan = false; ctl.enableDamping = true; ctl.dampingFactor = 0.08;
-  ctl.minDistance = 1.4; ctl.maxDistance = 5; ctl.minPolarAngle = 1.05; ctl.maxPolarAngle = 1.95;
+  ctl.target.set(0, 0.97, 0); ctl.enablePan = !!opt.pan; ctl.enableDamping = true; ctl.dampingFactor = 0.08;
+  ctl.minDistance = 1.4; ctl.maxDistance = opt.pan ? 12 : 5; ctl.minPolarAngle = 1.05; ctl.maxPolarAngle = 1.95;
   ctl.rotateSpeed = 0.7; ctl.autoRotate = opt.autoRotate !== false; ctl.autoRotateSpeed = 0.8;
   if (opt.yaw) { cam.position.set(Math.sin(opt.yaw)*DIST, 1.0, Math.cos(opt.yaw)*DIST); }
   if (opt.ty) ctl.target.y = opt.ty;
