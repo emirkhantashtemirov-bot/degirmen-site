@@ -434,7 +434,7 @@ function sugarCard() {
   return `<div class="card"><div class="row"><h3 class="sp">Сахар</h3><button class="b s g" style="height:26px;padding:0 8px" data-a="howSugar">как считаем</button></div>
     <div class="row" style="align-items:flex-end"><div class="big" style="font-size:30px" data-cnt="${Math.round(d.su)}">${nf(d.su)}</div><div class="mu sm" style="margin-bottom:6px">из ${d.norm} г${d.train ? ' · день тренировки' : ''}</div></div>
     <div class="bar" style="margin:8px 0"><i style="width:${Math.min(100, pct)}%;background:${pct > 100 ? 'var(--red)' : pct > 70 ? 'var(--gold)' : 'var(--grn)'}"></i></div>
-    <div class="grid2"><div class="stat"><b style="color:#b9cfae">${nf(d.mus)} г</b><span>в мышцы</span></div><div class="stat"><b style="color:#f0a08f">${nf(d.blood)} г</b><span>в кровь</span></div></div>
+    <div class="grid2"><div class="stat"><b style="color:var(--grn2)">${nf(d.mus)} г</b><span>в мышцы</span></div><div class="stat"><b style="color:var(--red2)">${nf(d.blood)} г</b><span>в кровь</span></div></div>
     <div class="xs mu" style="margin-top:8px">Гликемическая нагрузка дня: <b style="color:${glL[1]}">${nf(d.gl)} - ${glL[0]}</b></div>
     <div class="hint ${d.blood > d.norm * 0.5 || pct > 100 ? 'dn' : 'up'}" style="margin-top:8px">${esc(tip)}</div></div>`;
 }
@@ -489,6 +489,8 @@ function sheet(html, onClose) {
   const sh = document.createElement('div'); sh.className = 'sheet'; sh.id = 'sh';
   sh.innerHTML = `<div class="grab"></div>${html}`;
   bg.onclick = () => closeSheet();
+  // шторка вырастает из места касания
+  if (S.tapX != null && Date.now() - S.tapT < 600) sh.style.transformOrigin = `${Math.round(S.tapX / innerWidth * 100)}% 100%`;
   document.body.append(bg, sh);
   requestAnimationFrame(() => { bg.classList.add('on'); sh.classList.add('on'); });
   sheetOnClose = onClose || null;
@@ -862,12 +864,63 @@ function eatHint(left) {
 // ---------- ЭКРАН: ПРОГРЕСС ----------
 function lineChart(pts, opt = {}) {
   if (pts.length < 2) return '<div class="empty sm">Нужно хотя бы 2 записи для графика</div>';
-  const W = 340, H = 150, pad = 26, xs = pts.map((p, i) => i), ys = pts.flatMap(p => [p.y, p.t].filter(v => v != null));
+  const W = 340, H = 150, pad = 26, ys = pts.flatMap(p => [p.y, p.t].filter(v => v != null));
   let lo = Math.min(...ys), hi = Math.max(...ys); if (hi - lo < 1) { hi += 0.5; lo -= 0.5; }
-  const X = i => pad + (W - pad - 6) * i / (pts.length - 1), Y = v => H - 18 - (H - 30) * (v - lo) / (hi - lo);
-  const dots = pts.map((p, i) => p.y != null ? `<circle cx="${X(i)}" cy="${Y(p.y)}" r="2.6" fill="${opt.c || '#cfc6b8'}"/>` : '').join('');
-  const tl = pts.some(p => p.t != null) ? `<path d="${pts.map((p, i) => `${i ? 'L' : 'M'}${X(i)},${Y(p.t)}`).join('')}" fill="none" stroke="#d6c3a0" stroke-width="2.5" stroke-linecap="round"/>` : `<path d="${pts.filter(p => p.y != null).map((p, i) => `${i ? 'L' : 'M'}${X(pts.indexOf(p))},${Y(p.y)}`).join('')}" fill="none" stroke="${opt.c || '#cfc6b8'}" stroke-width="2.2"/>`;
-  return `<svg class="svgc" viewBox="0 0 ${W} ${H}"><text x="0" y="${Y(hi) + 4}" fill="#9b8f80" font-size="10">${nf(hi, 1)}</text><text x="0" y="${Y(lo) + 4}" fill="#9b8f80" font-size="10">${nf(lo, 1)}</text><line x1="${pad}" x2="${W}" y1="${Y(lo)}" y2="${Y(lo)}" stroke="#2a2521"/>${tl}${dots}<text x="${pad}" y="${H - 2}" fill="#9b8f80" font-size="10">${fdate(pts[0].d)}</text><text x="${W}" y="${H - 2}" fill="#9b8f80" font-size="10" text-anchor="end">${fdate(pts[pts.length - 1].d)}</text></svg>`;
+  const X = i => pad + (W - pad - 6) * i / (pts.length - 1), Y = v => H - 18 - (H - 30) * (v - lo) / (hi - lo), c = opt.c || '#cfc6b8';
+  // плавная линия (кривые Безье через соседние точки)
+  const smooth = P => P.map(([x, y], i) => { if (!i) return `M${x},${y}`; const [x0, y0] = P[i - 1], mx = (x0 + x) / 2; return `C${mx},${y0} ${mx},${y} ${x},${y}`; }).join('');
+  const tP = pts.some(p => p.t != null) ? pts.map((p, i) => [X(i), Y(p.t)]) : pts.map((p, i) => p.y != null ? [X(i), Y(p.y)] : null).filter(Boolean);
+  const lc = pts.some(p => p.t != null) || c == '#d6c3a0' ? 'var(--gold)' : 'var(--blu)', d = smooth(tP), gid = 'g' + Math.random().toString(36).slice(2, 7);
+  const area = `<path d="${d}L${tP[tP.length - 1][0]},${Y(lo)}L${tP[0][0]},${Y(lo)}Z" fill="url(#${gid})"/>`;
+  const dots = pts.map((p, i) => p.y != null ? `<circle cx="${X(i)}" cy="${Y(p.y)}" r="2.4" style="fill:${lc == 'var(--gold)' && !pts.some(p => p.t != null) ? lc : 'var(--blu)'}" opacity=".75"/>` : '').join('');
+  const data = esc(JSON.stringify({ x: pts.map((p, i) => +X(i).toFixed(1)), y: pts.map(p => p.y), t: pts.map(p => p.t), yy: pts.map(p => +Y(p.t ?? p.y).toFixed(1)), d: pts.map(p => fdate(p.d)), u: opt.u || 'кг', w: W, h: H }));
+  return `<div class="chw"><svg class="svgc" viewBox="0 0 ${W} ${H}" data-ch="${data}"><defs><linearGradient id="${gid}" x1="0" y1="0" x2="0" y2="1"><stop offset="0" style="stop-color:${lc}" stop-opacity=".28"/><stop offset="1" style="stop-color:${lc}" stop-opacity="0"/></linearGradient></defs>
+  <text x="0" y="${Y(hi) + 4}" fill="#9b8f80" font-size="10">${nf(hi, 1)}</text><text x="0" y="${Y(lo) + 4}" fill="#9b8f80" font-size="10">${nf(lo, 1)}</text><line x1="${pad}" x2="${W}" y1="${Y(lo)}" y2="${Y(lo)}" style="stroke:var(--ln)"/><line x1="${pad}" x2="${W}" y1="${Y((hi + lo) / 2)}" y2="${Y((hi + lo) / 2)}" style="stroke:var(--ln)" stroke-dasharray="2 4"/>
+  ${area}<path class="chl" pathLength="1" d="${d}" fill="none" style="stroke:${lc}" stroke-width="2.4" stroke-linecap="round"/>${dots}
+  <g class="chc" style="opacity:0"><line class="chv" y1="6" y2="${Y(lo)}" stroke="#d6c3a0" stroke-opacity=".5"/><circle class="chp" r="5" style="fill:var(--bg)" stroke="#d9b45e" stroke-width="2.5"/></g>
+  <text x="${pad}" y="${H - 2}" fill="#9b8f80" font-size="10">${fdate(pts[0].d)}</text><text x="${W}" y="${H - 2}" fill="#9b8f80" font-size="10" text-anchor="end">${fdate(pts[pts.length - 1].d)}</text></svg><div class="chtip"></div></div>`;
+}
+// палец по графику - точное значение в этот день
+function chScrub(e) {
+  const sv = e.target.closest?.('svg[data-ch]'); if (!sv) return;
+  const D = sv._d || (sv._d = JSON.parse(sv.dataset.ch)), r = sv.getBoundingClientRect(), px = (e.clientX - r.left) / r.width * D.w;
+  let i = 0, best = 1e9; D.x.forEach((x, j) => { const k = Math.abs(x - px); if (k < best) { best = k; i = j; } });
+  const g = sv.querySelector('.chc'), tip = sv.parentElement.querySelector('.chtip');
+  g.style.opacity = 1; g.querySelector('.chv').setAttribute('x1', D.x[i]); g.querySelector('.chv').setAttribute('x2', D.x[i]);
+  const cp = g.querySelector('.chp'); cp.setAttribute('cx', D.x[i]); cp.setAttribute('cy', D.yy[i]);
+  tip.innerHTML = `<b>${D.y[i] != null ? nf(D.y[i], 1) + ' ' + D.u : '-'}</b>${D.t[i] != null ? `<span>тренд ${nf(D.t[i], 1)}</span>` : ''}<span>${D.d[i]}</span>`;
+  const lx = D.x[i] / D.w * r.width; tip.style.left = Math.max(40, Math.min(r.width - 40, lx)) + 'px'; tip.classList.add('on');
+  if (sv._i != i) { sv._i = i; vib(3); }
+}
+function chEnd(e) { document.querySelectorAll('.chtip.on').forEach(t => { t.classList.remove('on'); const g = t.parentElement.querySelector('.chc'); if (g) g.style.opacity = 0; }); }
+addEventListener('pointerdown', e => { if (e.target.closest?.('svg[data-ch]')) chScrub(e); });
+addEventListener('pointermove', e => { if (e.buttons || e.pointerType == 'mouse') { if (e.target.closest?.('svg[data-ch]')) chScrub(e); else if (e.pointerType == 'mouse') chEnd(); } });
+addEventListener('pointerup', e => { if (e.pointerType != 'mouse') setTimeout(chEnd, 1200); });
+// карта тренировок за год: квадрат = день, цвет = опыт
+function yearHeat() {
+  const by = {}; for (const w of S.works) { const k = dkey(w.started_at); by[k] = (by[k] || 0) + (+w.xp || 1); }
+  const vals = Object.values(by); if (!vals.length) return '';
+  const mx = Math.max(...vals), today = new Date(dkey() + 'T12:00'), wd = (today.getDay() + 6) % 7, start = new Date(today); start.setDate(start.getDate() - 7 * 25 - wd);
+  const cs = 11, gp = 2.5, cols = 26; let cells = '', mon = '', lastM = -1, n = 0;
+  for (let c = 0; c < cols; c++) for (let r = 0; r < 7; r++) {
+    const d = new Date(start); d.setDate(d.getDate() + c * 7 + r); if (d > today) continue;
+    const k = dkey(d), v = by[k] || 0; if (v) n++;
+    const lv = v ? Math.min(4, Math.ceil(v / mx * 4)) : 0;
+    cells += `<rect x="${c * (cs + gp)}" y="${14 + r * (cs + gp)}" width="${cs}" height="${cs}" rx="2.5" class="hm${lv}"><title>${fdate(k)}${v ? ` · +${nf(v)} опыта` : ''}</title></rect>`;
+    if (r == 0 && d.getMonth() != lastM) { lastM = d.getMonth(); if (c < cols - 2) mon += `<text x="${c * (cs + gp)}" y="9" fill="#9b8f80" font-size="9">${MON[lastM].slice(0, 3).toLowerCase()}</text>`; }
+  }
+  const W = cols * (cs + gp), H = 14 + 7 * (cs + gp);
+  return `<div class="card"><div class="row"><h3 class="sp">Полгода тренировок</h3><span class="xs mu">${n} ${plural(n, 'день', 'дня', 'дней')}</span></div><svg class="svgc hmap" viewBox="0 0 ${W} ${H}">${mon}${cells}</svg>
+    <div class="row xs mu" style="margin-top:6px;gap:4px;justify-content:flex-end">меньше <i class="hmk hm0"></i><i class="hmk hm1"></i><i class="hmk hm2"></i><i class="hmk hm3"></i><i class="hmk hm4"></i> больше</div></div>`;
+}
+// мышцы по неделям: видно, кого забросил
+function muscleHeat() {
+  const weeks = 10, now = Date.now(), M = MUSCLES.filter(m => !MINOR.has(m)), G = M.map(() => Array(weeks).fill(0));
+  for (const s of S.sets) { if (!isEff(s)) continue; const w = Math.floor((now - new Date(s.at)) / 6048e5); if (w < 0 || w >= weeks) continue; const mm = EX[s.ex]?.m || {}; M.forEach((m, i) => { if (mm[m]) G[i][weeks - 1 - w] += mm[m] >= 1 ? 1 : mm[m]; }); }
+  if (!G.some(r => r.some(Boolean))) return '';
+  const col = v => v <= 0.01 ? 'var(--hm0)' : v < 3 ? '#4a3a28' : v < 6 ? '#7a5a32' : v < 10 ? '#b98a46' : v <= 20 ? '#8fae7e' : '#e0533c';
+  return `<div class="card"><h3>Мышцы по неделям</h3><div class="xs mu" style="margin-bottom:8px">Подходы за каждую неделю, справа - текущая. Зелёный - норма 10-20</div>
+  <div class="mhm">${M.map((m, i) => `<span class="xs">${MN[m]}</span><div>${G[i].map((v, j) => `<i style="background:${col(v)};animation-delay:${(i * weeks + j) * 6}ms" title="${nf(v, 1)}"></i>`).join('')}</div>`).join('')}</div></div>`;
 }
 function progHtml() {
   const tr = trend().slice(-60), fc = forecast(), tw = +P().tw, last = S.body.filter(b => b.weight).slice(-1)[0];
@@ -885,8 +938,9 @@ function progHtml() {
   <div class="card"><div class="row"><h3 class="sp">Вес</h3><button class="b s" data-a="addWeight">${IC.plus} Записать</button></div>
     <div class="row" style="margin:6px 0"><div class="big" style="font-size:30px">${last ? nf(last.weight, 1) : '-'}</div><div class="mu sm">кг ${tr.length ? `· тренд ${nf(tr[tr.length - 1].t, 1)}` : ''}${tw ? ` · цель ${nf(tw, 1)}` : ''}</div></div>
     ${lineChart(tr.map(p => ({ d: p.d, y: p.w, t: p.t })))}<div class="hint" style="margin-top:8px">${fcTxt}</div></div>
-  <div class="card"><h3>Сила</h3>${recs.length ? `<div class="chips" style="margin-bottom:8px">${recs.slice(0, 12).map(r => `<button class="chip ${r.ex == sel ? 'on' : ''}" data-a="progEx" data-k="${r.ex}">${esc(exName(r.ex))}</button>`).join('')}</div>${lineChart(exPts, { c: '#d6c3a0' })}<div class="xs mu">Расчётный максимум на 1 повтор по формуле Эпли</div>` : '<div class="empty sm">Появится после первых тренировок</div>'}</div>
+  <div class="card"><h3>Сила</h3>${recs.length ? `<div class="chips" style="margin-bottom:8px">${recs.slice(0, 12).map(r => `<button class="chip ${r.ex == sel ? 'on' : ''}" data-a="progEx" data-k="${r.ex}">${esc(exName(r.ex))}</button>`).join('')}</div>${lineChart(exPts, { c: '#d6c3a0', u: 'кг (1ПМ)' })}<div class="xs mu">Расчётный максимум на 1 повтор по формуле Эпли</div>` : '<div class="empty sm">Появится после первых тренировок</div>'}</div>
   ${boss.length ? `<div class="card"><h3>Боссы</h3><div class="xs mu" style="margin-bottom:6px">Силовые рубежи до следующего ранга</div>${boss.map(b => `<div class="quest"><div class="qi">${b.done ? '✓' : ['I', 'II', 'III', 'IV', 'V', 'VI'][b.nx]}</div><div class="sp"><div class="sm" style="font-weight:700">${esc(exName(b.e))}${b.done ? ' - побеждён' : `: ${nf(b.need)} кг на 1 раз → ${RANKS[b.nx]}`}</div><div class="bar gold" style="margin-top:6px"><i style="width:${Math.min(100, b.cur / b.need * 100)}%"></i></div></div><b class="sm">${nf(b.cur)}</b></div>`).join('')}</div>` : ''}
+  ${muscleHeat()}${yearHeat()}
   <div class="card"><h3>Подходы за неделю</h3><div class="xs mu" style="margin-bottom:8px">Для роста 10-20 рабочих подходов на мышцу</div>${MUSCLES.filter(m => !['neck', 'tibialis', 'serratus'].includes(m)).map(m => `<div class="row" style="margin:5px 0"><span class="sm" style="width:128px">${MN[m]}</span><div class="bar sp"><i style="width:${Math.min(100, wk[m] / 20 * 100)}%;background:${wk[m] < 6 ? '#c99a52' : wk[m] <= 20 ? '#8fae7e' : '#e0533c'}"></i></div><span class="xs mu" style="width:30px;text-align:right">${nf(wk[m], 1)}</span></div>`).join('')}</div>
   <div class="card"><h3>Рекорды</h3>${recs.length ? recs.slice(0, 15).map(r => `<div class="li"><div class="sp">${esc(exName(r.ex))}<div class="xs mu">${r.at ? fdate(r.at) : 'калибровка'}</div></div><b>${nf(r.w, 1)}×${r.reps}</b><span class="xs mu" style="width:64px;text-align:right">≈${nf(r.e1rm)} кг</span></div>`).join('') : '<div class="empty sm">Пока нет</div>'}</div>`;
 }
@@ -1242,6 +1296,8 @@ const A = {
     const d = P();
     sheet(`<h2>${t('Настройки')}</h2>
       <label class="l">${t('Язык')}</label><div class="chips">${LANGS.map(([k, n]) => `<button class="chip ${LANG == k ? 'on' : ''}" data-a="lang" data-k="${k}">${n}</button>`).join('')}</div>
+      <label class="l">${t('Оформление')}</label><div class="chips">${[['dark', 'Тёмная'], ['light', 'Светлая'], ['auto', 'Как в телефоне']].map(([k, n]) => `<button class="chip ${(LS.get('theme', 'dark') || 'dark') == k ? 'on' : ''}" data-a="theme" data-k="${k}">${t(n)}</button>`).join('')}</div>
+      <label class="row" style="margin-top:10px"><input type="checkbox" id="stsnd" ${d.sound !== false ? 'checked' : ''}> Звуки наград и вибрация</label>
       <label class="l">Ник</label><input class="in" id="stn" value="${esc(S.prof?.nick || '')}">
       <div class="grid2"><div><label class="l">Вес, кг</label><input class="in" id="stw" inputmode="decimal" value="${d.weight || ''}"></div><div><label class="l">Цель, кг</label><input class="in" id="sttw" inputmode="decimal" value="${d.tw || ''}"></div></div>
       <div class="grid2"><div><label class="l">Рост, см</label><input class="in" id="sth" inputmode="numeric" value="${d.height || ''}"></div><div><label class="l">Тренировок в неделю</label><input class="in" id="std" inputmode="numeric" value="${d.days || 3}"></div></div>
@@ -1259,10 +1315,14 @@ const A = {
         <button class="b v w" style="margin-top:10px" data-a="pushOn">${S.pushOn ? 'Сохранить время' : 'Включить уведомления'}</button></div>
       <div class="grid2" style="margin-top:10px"><button class="b" data-a="recalib">Калибровка</button><button class="b" data-a="exportData">Мои данные</button></div>
       ${DEMO ? '<a class="b w g" href="./" style="margin-top:10px;text-decoration:none">Выйти из демо</a>' : '<button class="b w g" style="margin-top:10px;color:var(--red)" data-a="logout">Выйти из аккаунта</button>'}
-      <div class="xs mu" style="text-align:center;margin-top:10px">Superhero · v1 · данные видишь только ты<br><a href="privacy.html" target="_blank">Политика данных</a> · <a href="/delete-account.html" target="_blank">Удаление аккаунта</a></div>`);
+      <div class="xs mu" style="text-align:center;margin-top:10px">Superhero · v1 · данные видишь только ты<br><a href="privacy.html" target="_blank">Политика данных</a> · <a href="privacy.html#model" target="_blank">3D-модель: Écorché, CC BY-SA 4.0</a> · <a href="/delete-account.html" target="_blank">Удаление аккаунта</a></div>`);
+  },
+  theme(el) {
+    LS.set('theme', el.dataset.k); applyTheme();
+    el.parentElement.querySelectorAll('.chip').forEach(c => c.classList.toggle('on', c == el)); vib(6);
   },
   async saveSettings(el) {
-    const d = { ...P(), weight: +$('#stw').value.replace(',', '.') || P().weight, tw: +$('#sttw').value.replace(',', '.') || null, height: +$('#sth').value || P().height, days: +$('#std').value || 3, goal: $('#stg').value, ramadan: $('#str').checked, halal: $('#sthl').checked, namaz: $('#stnm').checked };
+    const d = { ...P(), sound: $('#stsnd') ? $('#stsnd').checked : P().sound, weight: +$('#stw').value.replace(',', '.') || P().weight, tw: +$('#sttw').value.replace(',', '.') || null, height: +$('#sth').value || P().height, days: +$('#std').value || 3, goal: $('#stg').value, ramadan: $('#str').checked, halal: $('#sthl').checked, namaz: $('#stnm').checked };
     el.disabled = true;
     try { await DB.saveProfile(d, $('#stn').value.trim() || S.prof?.nick); closeSheet(true); render(); toast('Сохранено, опыт пересчитан'); } catch (e) { toast(e.message, 1); el.disabled = false; }
   },
@@ -1757,6 +1817,46 @@ A.arShot = async () => {
   await shareCanvas(c, 'superhero-ar.png', 'Мой герой в Superhero');
 };
 
+
+// ---------- тема ----------
+function applyTheme() {
+  let th = LS.get('theme', 'dark') || 'dark'; if (th == 'auto') th = matchMedia('(prefers-color-scheme: light)').matches ? 'light' : 'dark';
+  const r = document.documentElement; r.classList.add('thx'); r.dataset.theme = th; setTimeout(() => r.classList.remove('thx'), 450);
+  document.querySelector('meta[name=theme-color]')?.setAttribute('content', th == 'light' ? '#f4efe7' : '#0a0908');
+}
+matchMedia('(prefers-color-scheme: light)').addEventListener?.('change', () => { if (LS.get('theme') == 'auto') applyTheme(); });
+// ---------- касания: волна от пальца, свайп между вкладками ----------
+document.addEventListener('pointerdown', e => {
+  S.tapX = e.clientX; S.tapT = Date.now();
+  if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const el = e.target.closest('.b,.chip,.stat,.li,.opt'); if (!el || el.disabled) return;
+  const r = el.getBoundingClientRect(), d = Math.hypot(Math.max(e.clientX - r.left, r.right - e.clientX), Math.max(e.clientY - r.top, r.bottom - e.clientY)) * 2;
+  const w = document.createElement('i'); w.className = 'rpl'; w.style.cssText = `left:${e.clientX - r.left - d / 2}px;top:${e.clientY - r.top - d / 2}px;width:${d}px;height:${d}px`;
+  if (getComputedStyle(el).position == 'static') el.style.position = 'relative';
+  el.style.overflow = 'hidden'; el.appendChild(w); setTimeout(() => w.remove(), 600);
+}, { passive: true });
+{
+  let sx = null, sy = 0, dx = 0, lock = 0, t0 = 0;
+  const app = () => $('#app'), noSwipe = el => el.closest('canvas,input,textarea,select,.stage,.ar,.seg,.chips,.hsc,.wmap,.leaflet-container,[data-noswipe]') || [...(function* () { for (let n = el; n && n != document.body; n = n.parentElement) yield n; })()].some(n => n.scrollWidth > n.clientWidth + 4 && /auto|scroll/.test(getComputedStyle(n).overflowX));
+  addEventListener('touchstart', e => {
+    sx = null; if (e.touches.length != 1 || $('#sh') || $('#ar') || $('#rw') || !S.user && !DEMO || !$('#app').contains(e.target) || noSwipe(e.target)) return;
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; dx = 0; lock = 0; t0 = Date.now();
+  }, { passive: true });
+  addEventListener('touchmove', e => {
+    if (sx == null) return; const x = e.touches[0].clientX - sx, y = e.touches[0].clientY - sy;
+    if (!lock) { if (Math.abs(x) > 12 && Math.abs(x) > Math.abs(y) * 1.4) lock = 1; else if (Math.abs(y) > 10) { sx = null; return; } else return; }
+    const i = TABS.findIndex(t => t[0] == S.tab), edge = (x > 0 && i == 0) || (x < 0 && i == TABS.length - 1);
+    dx = edge ? x * 0.25 : x; const a = app(); a.style.transition = 'none'; a.style.transform = `translate3d(${dx}px,0,0)`; a.style.opacity = 1 - Math.min(0.35, Math.abs(dx) / innerWidth);
+  }, { passive: true });
+  addEventListener('touchend', () => {
+    if (sx == null || !lock) { sx = null; return; } sx = null;
+    const a = app(), i = TABS.findIndex(t => t[0] == S.tab), v = Math.abs(dx) / Math.max(1, Date.now() - t0), go = Math.abs(dx) > innerWidth * 0.28 || v > 0.5 && Math.abs(dx) > 50;
+    const j = dx < 0 ? i + 1 : i - 1;
+    a.style.transition = 'transform .35s var(--spring),opacity .3s'; a.style.transform = ''; a.style.opacity = '';
+    setTimeout(() => { a.style.transition = ''; }, 360);
+    if (go && j >= 0 && j < TABS.length) { a.style.transition = ''; A.tab({ dataset: { k: TABS[j][0] } }); }
+  });
+}
 
 // ---------- события ----------
 document.addEventListener('click', e => {
