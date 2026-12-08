@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=12';
+import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=13';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 // грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
@@ -684,7 +684,7 @@ function mountBody() {
     // настоящая анатомическая модель; если не загрузилась (старый телефон, нет сети) - своё тело в стиле атласа
     const old = LS.get('lite3d', 0);
     S.body3d = old ? createBody(el, { ...common, style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c })
-      : createBody(el, { ...common, model: 'model/hero-1.glb', skinId: P().skin || 'atlas',
+      : createBody(el, { ...common, model: 'model/hero-2.glb', skinId: P().skin || 'atlas',
         onError: () => { LS.set('lite3d', 1); if (S.tab == 'hero') { S.body3d?.dispose(); S.body3d = null; mountBody(); } } });
     S.seenIntro = true;
     S.body3d.paint(paintMap());
@@ -1798,7 +1798,7 @@ A.ar = async () => {
     $('#arv').srcObject = S.arStream;
   } catch (e) { A.arClose(); return toast(window.SHApp && !SHApp.shareImage ? 'Обнови приложение Superhero - в новой версии есть камера' : 'Нет доступа к камере', 1); }
   S.body3d?.dispose(); S.body3d = null;
-  S.arBody = createBody($('#arStage'), { model: 'model/hero-1.glb', skinId: P().skin || 'atlas', autoRotate: false, noIntro: true, noDisc: true, noAura: true, dist: 7, ty: 1.2, pan: true });
+  S.arBody = createBody($('#arStage'), { model: 'model/hero-2.glb', skinId: P().skin || 'atlas', autoRotate: false, noIntro: true, noDisc: true, noAura: true, dist: 7, ty: 1.2, pan: true });
   S.arBody.paint(paintMap()); S.arBody.shape?.(heroShape());
 };
 A.arClose = () => {

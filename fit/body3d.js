@@ -390,7 +390,7 @@ export function createBody(el, opt = {}) {
       root.traverse(o => {
         if (!o.isMesh) return;
         const m = o.name; o.castShadow = true; o.receiveShadow = false;
-        if (m === 'bone') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: THREE.DoubleSide }); boneMats.push(o.material); return; }
+        if (m === 'bone' || m === 'skin') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: m === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); boneMats.push(o.material); return; }
         if (!MUSCLES.includes(m)) { o.material = mk(m === 'tract' ? 0xe9dfcf : 0xb8705f); if (m === 'tract') o.material.clearcoat = 0.1; return; }
         // сетки сжаты (KHR_mesh_quantization): у узла свой масштаб, рост задаём в метрах мира
         const ws = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
