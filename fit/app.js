@@ -107,6 +107,11 @@ const DB = {
     S.prof = p.data || null;
     S.stats = Object.fromEntries((ms.data || []).map(x => [x.muscle, x])); foldStats();
     S.recs = Object.fromEntries((rc.data || []).map(x => [x.ex, x]));
+    if (!S.merged && sameDayDup(ws.data || [])) {
+      S.merged = 1;
+      const m = await sb.rpc('fit_merge_me', { p_tzo: new Date().getTimezoneOffset() });
+      if (!m.error && m.data > 0) return DB.load();
+    }
     S.works = ws.data || []; S.sets = ss.data || []; S.progs = pr.data || []; S.food = fd.data || []; S.body = bd.data || [];
     const [mp, ia] = await Promise.all([sb.rpc('fit_my_pro'), sb.rpc('fit_is_admin')]);
     S.pro = mp.data || null; S.admin = ia.data === true;
@@ -958,13 +963,14 @@ const A = {
     const w = S.w, sets = [];
     w.items.forEach(it => it.sets.forEach(s => { if (s.done) sets.push({ ex: it.ex, w: +s.w || 0, reps: +s.reps || 0, kind: s.kind || 'work', at: s.at }); }));
     if (!sets.length) return toast('Нет отмеченных подходов. Нажми ✓ после каждого подхода', 1);
-    const payload = { id: w.id, started_at: w.started_at, finished_at: new Date().toISOString(), name: w.name, program_id: w.program_id || null, day_idx: w.day_idx ?? null, sets };
+    const payload = { id: w.id, started_at: w.started_at, finished_at: new Date().toISOString(), name: w.name, program_id: w.program_id || null, day_idx: w.day_idx ?? null, tzo: new Date().getTimezoneOffset(), sets };
     el.disabled = true; el.textContent = 'Считаю опыт...';
     stopRest();
     // сохраняем веса в программу (последние рабочие)
     if (w.program_id) { const p = S.progs.find(x => x.id == w.program_id); if (p) { const d = p.days[w.day_idx]; d?.items.forEach(pi => { const it = w.items.find(x => x.ex == pi.ex); const top = it && Math.max(0, ...it.sets.filter(s => s.done && s.kind != 'warm').map(s => +s.w || 0)); if (top) pi.w = top; }); DB.saveProg(p).catch(() => { }); } }
     let res = null;
-    try { res = await DB.saveWorkout(payload); await DB.load(); }
+    const xp0 = +S.prof?.xp || 0;
+    try { res = await DB.saveWorkout(payload); if (res && res.day && res.hero_xp != null) res.xp = Math.max(0, Math.round(res.hero_xp - xp0)); await DB.load(); }
     catch (e) {
       if (!navigator.onLine || /fetch|network/i.test(e.message)) { S.q.push(payload); LS.set('q', S.q); S.sets.push(...sets.map(s => ({ ...s, workout_id: w.id }))); toast('Нет интернета. Тренировка сохранена в телефоне и отправится позже'); }
       else { el.disabled = false; el.textContent = 'Завершить тренировку'; return toast('Ошибка сохранения: ' + e.message, 1); }
@@ -1268,6 +1274,9 @@ function sugFor(q) {
   const iso = /разгиб|сгиб|свед|развод|подъ[её]м|махи/.test(q);
   return searchEx('', hit[1]).sort((a, b) => (iso ? (a.kind == 'isolation' ? -1 : 0) - (b.kind == 'isolation' ? -1 : 0) : 0)).slice(0, 4).map(e => e.id);
 }
+// тренировочный день начинается в 04:00, чтобы ночная тренировка не делилась на два дня
+function wDay(t) { const d = new Date(new Date(t).getTime() - 4 * 3600e3); return d.getFullYear() + '-' + (d.getMonth() + 1) + '-' + d.getDate(); }
+function sameDayDup(ws) { const seen = new Set(); for (const w of ws) { const k = wDay(w.started_at); if (seen.has(k)) return true; seen.add(k); } return false; }
 // для старого окна «Тренировка текстом»
 function localParse(txt) { const r = parseLog(txt, null); return r.every(x => x.sets.length) ? r : []; }
 
@@ -1413,7 +1422,7 @@ function showResult(res, nsets) {
   const ups = (res.muscles || []).filter(m => m.lv > m.lv0), heroUp = res.hero > res.hero0;
   S.flashAfter = (res.muscles || []).slice(0, 8).map(m => m.m);
   S.tab = 'hero'; render();
-  sheet(`<div style="text-align:center"><div class="xs mu">Тренировка завершена · ${nsets} подходов</div><div class="big pop" style="font-size:52px;margin:6px 0" data-cnt="${res.xp}" data-pre="+" data-post=" XP">+0 XP</div>
+  sheet(`<div style="text-align:center"><div class="xs mu">${res.day ? 'Добавлено к тренировке дня' : 'Тренировка завершена'} · ${nsets} подходов</div><div class="big pop" style="font-size:52px;margin:6px 0" data-cnt="${res.xp}" data-pre="+" data-post=" XP">+0 XP</div>
     ${heroUp ? `<div class="lvup pop" style="font-size:16px">ГЕРОЙ ДОСТИГ ${res.hero} УРОВНЯ</div>` : ''}</div>
     ${ups.length ? `<div class="card" style="border-color:#d6c3a055"><h3>Новый уровень</h3>${ups.map(m => `<div class="res-m"><span class="dot" style="background:${lvColor(m.lv)[1]}"></span><span class="sp">${MN[m.m]}</span><span class="lvup">${m.lv0} → ${m.lv}</span></div>`).join('')}</div>` : ''}
     ${(res.prs || []).length ? `<div class="card"><h3>Личные рекорды</h3>${res.prs.map(p => `<div class="res-m"><span class="sp">${esc(exName(p.ex))}</span><b>${nf(p.w, 1)}×${p.reps}</b><span class="xs mu">≈${nf(p.e1rm)} кг</span></div>`).join('')}</div>` : ''}
