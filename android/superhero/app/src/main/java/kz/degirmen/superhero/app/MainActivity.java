@@ -42,6 +42,7 @@ public class MainActivity extends Activity {
     private static final String HOME = "https://degirmen-navoi.kz/fit/";
     private static final String HOST = "degirmen-navoi.kz";
     private static final int PICK = 7;
+    private static final int VOICE = 8;
     private WebView web;
     private ValueCallback<Uri[]> fileCb;
     private Uri photoUri;
@@ -129,6 +130,17 @@ public class MainActivity extends Activity {
     @Override
     protected void onActivityResult(int req, int res, Intent data) {
         super.onActivityResult(req, res, data);
+        if (req == VOICE) {
+            // голос → текст: страница получает распознанную фразу через window.shVoice
+            String t = "";
+            if (res == RESULT_OK && data != null) {
+                java.util.ArrayList<String> r = data.getStringArrayListExtra(android.speech.RecognizerIntent.EXTRA_RESULTS);
+                if (r != null && !r.isEmpty()) t = r.get(0);
+            }
+            final String q = JSONObject.quote(t);
+            if (web != null) web.post(() -> web.evaluateJavascript("window.shVoice&&shVoice(" + q + ")", null));
+            return;
+        }
         if (req != PICK || fileCb == null) return;
         Uri[] out = null;
         if (res == RESULT_OK) {
@@ -259,7 +271,19 @@ public class MainActivity extends Activity {
             if (Build.VERSION.SDK_INT >= 26) v.vibrate(VibrationEffect.createOneShot(Math.max(10, Math.min(ms, 1500)), VibrationEffect.DEFAULT_AMPLITUDE)); else v.vibrate(ms);
         }
         @JavascriptInterface
-        public String version() { return "2"; }
+        public String version() { return "3"; }
+        // голосовой ввод через системное распознавание речи (Google), язык - русский
+        @JavascriptInterface
+        public boolean listen(String prompt) {
+            Intent i = new Intent(android.speech.RecognizerIntent.ACTION_RECOGNIZE_SPEECH);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE_MODEL, android.speech.RecognizerIntent.LANGUAGE_MODEL_FREE_FORM);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_LANGUAGE, "ru-RU");
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_PROMPT, prompt == null || prompt.isEmpty() ? "Говори" : prompt);
+            i.putExtra(android.speech.RecognizerIntent.EXTRA_MAX_RESULTS, 1);
+            if (i.resolveActivity(getPackageManager()) == null) return false;
+            runOnUiThread(() -> { try { startActivityForResult(i, VOICE); } catch (Exception e) { if (web != null) web.evaluateJavascript("window.shVoice&&shVoice('',1)", null); } });
+            return true;
+        }
 
         // ---------- шагомер и маршрут ----------
         @JavascriptInterface
