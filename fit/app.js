@@ -156,7 +156,7 @@ const DB = {
     return data;
   },
   async kbju(body) {
-    if (DEMO) return { ok: true, food: true, title: 'Демо', items: [{ name: 'Плов', g: 350, kcal: 600, p: 20, f: 25, c: 70 }] };
+    if (DEMO) { await new Promise(r => setTimeout(r, body.image ? 4200 : 800)); return { ok: true, food: true, title: 'Плов с салатом', descr: 'Плов с говядиной на плоской тарелке, рядом салат из огурцов и помидоров.', conf: 'mid', matched: 2, grams2: true, items: [{ name: 'Плов с говядиной', g: 340, kcal: 646, p: 23.8, f: 30.6, c: 68, s: 2, gi: 65, fid: 'plov_beef', db: 'Плов с говядиной' }, { name: 'Салат из огурцов и помидоров с маслом', g: 120, kcal: 84, p: 1.1, f: 7, c: 4.1, s: 3, gi: 15, fid: 'salat_ovoschnoy', db: 'Салат из огурцов и помидоров с маслом' }, { name: 'Лепёшка', g: 60, kcal: 156, p: 4.8, f: 1.2, c: 31, }], tot: { kcal: 886 } }; }
     const { data, error } = await sb.functions.invoke('kbju', { body: { ...body, lang: 'ru' } });
     if (error) { let j = null; try { j = await error.context?.json(); } catch { } throw new Error(j?.error == 'limit' ? 'Лимит распознаваний на сегодня исчерпан' : 'Не получилось распознать, попробуй ещё раз'); }
     return data;
@@ -182,15 +182,83 @@ function weekly() {
   for (const s of recentSets(7)) if (isEff(s)) { const m = EX[s.ex]?.m || {}; for (const k in m) o[k] = (o[k] || 0) + (m[k] >= 1 ? 1 : m[k]); }
   return o;
 }
-// восстановление 0..100
+// ---------- восстановление 0..100 ----------
+// 1) каждый подход весит по тяжести: до отказа и близко к рекорду - сильнее, лёгкий - слабее;
+// 2) усталость тает с полураспадом 16 ч (мелкие мышцы) / 24 ч (крупные), поправленным:
+//    на уровень мышцы, на личную скорость (по твоим тренировкам) и на питание (дефицит калорий и белка - медленнее).
+const RIRF = [1.25, 1.12, 1, 0.88, 0.75];
+function setLoad(s) {
+  let f = s.kind == 'fail' ? 1.25 : s.kind == 'drop' ? 0.85 : 1;
+  if (s.rir != null && s.rir !== '') f *= RIRF[Math.min(4, Math.max(0, +s.rir))];
+  const rec = S.recs[s.ex]?.e1rm, e = +s.e1rm || e1rm((+s.w || 0) + (EX[s.ex]?.bw || 0) * bw(), +s.reps);
+  if (rec > 0 && e > 0) { const rel = e / rec; f *= rel >= 0.9 ? 1.15 : rel >= 0.75 ? 1 : rel >= 0.6 ? 0.85 : 0.7; }
+  return Math.max(0.5, Math.min(1.4, f));
+}
+// подходы последних дней + отмеченные в текущей тренировке (ещё не отправленные)
+function liveSets(days) {
+  const L = recentSets(days).slice(), ids = new Set();
+  if (S.w) S.w.items.forEach(it => it.sets.forEach(st => { if (st.done) L.push({ ex: it.ex, w: +st.w || 0, reps: +st.reps || 0, kind: st.kind || 'work', at: st.at || new Date().toISOString(), live: 1 }); }));
+  return L;
+}
+// личная скорость: вырос ли результат, когда мышцу снова качали через 1-3 дня
+let SPD = { at: 0, v: {} };
+function recSpeed() {
+  if (Date.now() - SPD.at < 6e5 && SPD.n == S.sets.length) return SPD.v;
+  const by = {};
+  for (const s of S.sets) { if (!isEff(s) || !s.workout_id) continue; const k = s.ex + '|' + s.workout_id, e = +s.e1rm || e1rm((+s.w || 0) + (EX[s.ex]?.bw || 0) * bw(), +s.reps); if (!by[k] || e > by[k].e) by[k] = { ex: s.ex, e, t: new Date(s.at).getTime() }; }
+  const per = {}; for (const x of Object.values(by)) (per[x.ex] = per[x.ex] || []).push(x);
+  const smp = {};
+  for (const [ex, L] of Object.entries(per)) {
+    L.sort((a, b) => a.t - b.t);
+    for (let i = 1; i < L.length; i++) {
+      const h = (L[i].t - L[i - 1].t) / 36e5; if (h < 20 || h > 80 || !L[i - 1].e) continue;
+      const ok = L[i].e >= L[i - 1].e * 0.98, m = EX[ex]?.m || {};
+      for (const k in m) if (m[k] >= 1) (smp[k] = smp[k] || []).push(ok);
+    }
+  }
+  const v = {}; for (const [m, L] of Object.entries(smp)) if (L.length >= 3) { const r = L.filter(Boolean).length / L.length; v[m] = { f: 1.2 - 0.4 * r, n: L.length, r }; }
+  SPD = { at: Date.now(), n: S.sets.length, v }; return v;
+}
+// питание последних 3 дней: дефицит и мало белка замедляют восстановление
+function nutriSlow() {
+  const tg = targets0(), days = [1, 2, 3].map(i => dayFood(addDays(dkey(), -i)).t).filter(t => t.kcal > 300);
+  if (days.length < 2) return { f: 1, why: [] };
+  const kc = days.reduce((a, t) => a + t.kcal, 0) / days.length, pr = days.reduce((a, t) => a + t.p, 0) / days.length;
+  let f = 1; const why = [];
+  if (kc < tg.tdee * 0.85) { f *= 1.12; why.push('дефицит калорий'); }
+  if (pr < bw() * 1.6) { f *= 1.08; why.push('мало белка'); }
+  return { f, why, kc: Math.round(kc), pr: Math.round(pr) };
+}
+function halfLife(m) {
+  const lv = S.stats[m]?.level || 1, sp = recSpeed()[m]?.f || 1, nu = nutriSlow().f;
+  return (SMALL.has(m) ? 16 : 24) * (1 - Math.min(0.12, (lv - 1) * 0.008)) * sp * nu;
+}
 function recovery() {
-  const F = Object.fromEntries(MUSCLES.map(m => [m, 0])), now = Date.now(), last = {};
-  for (const s of recentSets(8)) if (isEff(s)) {
-    const m = EX[s.ex]?.m || {}, h = (now - new Date(s.at)) / 36e5;
-    for (const k in m) { const hl = SMALL.has(k) ? 16 : 24; F[k] += m[k] * Math.pow(0.5, h / hl); if (m[k] >= 0.5) last[k] = Math.max(last[k] || 0, new Date(s.at).getTime()); }
+  const F = Object.fromEntries(MUSCLES.map(m => [m, 0])), now = Date.now(), last = {}, HL = Object.fromEntries(MUSCLES.map(m => [m, halfLife(m)]));
+  for (const s of liveSets(8)) if (isEff(s)) {
+    const m = EX[s.ex]?.m || {}, h = Math.max(0, (now - new Date(s.at)) / 36e5), ld = setLoad(s);
+    for (const k in m) { if (!(k in F)) continue; F[k] += m[k] * ld * Math.pow(0.5, h / HL[k]); if (m[k] >= 0.5) last[k] = Math.max(last[k] || 0, new Date(s.at).getTime()); }
   }
   const R = {}; for (const m of MUSCLES) R[m] = Math.round(Math.max(0, 1 - F[m] / 6) * 100);
-  return { R, last };
+  return { R, last, HL };
+}
+// сигналы «на сегодня хватит»: падение повторений и потолок подходов за тренировку
+const CAP = m => SMALL.has(m) ? 6 : 8;
+function todaySets() { const d = wDay(Date.now()); return liveSets(1.2).filter(s => isEff(s) && wDay(s.at) == d); }
+function stopTips(exs) {
+  const T = todaySets(), out = [];
+  for (const ex of [...new Set(exs)]) {
+    const L = T.filter(s => s.ex == ex).sort((a, b) => new Date(a.at) - new Date(b.at));
+    if (L.length >= 2) {
+      // лучший результат раньше сегодня с тем же или большим весом
+      const lst = L[L.length - 1], best = Math.max(0, ...L.slice(0, -1).filter(s => (+s.w || 0) >= (+lst.w || 0) - 0.01).map(s => +s.reps));
+      if (best >= 4 && lst.reps <= best * 0.75) out.push(`Стоп: в «${exName(ex)}» повторения упали с ${best} до ${lst.reps} (на ${Math.round((1 - lst.reps / best) * 100)}%). На этом упражнении хватит.`);
+    }
+  }
+  const vol = {}; for (const s of T) { const m = EX[s.ex]?.m || {}; for (const k in m) if (m[k] >= 1) vol[k] = (vol[k] || 0) + 1; }
+  const hit = new Set(); for (const ex of exs) for (const [k, v] of Object.entries(EX[ex]?.m || {})) if (v >= 1) hit.add(k);
+  for (const m of hit) if ((vol[m] || 0) >= CAP(m)) out.push(`${MN[m]}: уже ${vol[m]} тяжёлых подходов сегодня. Дальше рост почти не прибавится - переключайся на другую мышцу.`);
+  return out.length ? '\n' + out.join('\n') : '';
 }
 function levels() { const o = {}; for (const m of MUSCLES) o[m] = S.stats[m]?.level || 1; return o; }
 function heroLevel() { return lvlOf((S.prof?.xp || 0) / 14); }
@@ -318,10 +386,36 @@ function sugarDay(k = S.fdate) {
   const extra = win.length ? 0.3 * bw() : 0;
   return { su, gl, mus, blood, train: win.length > 0, norm: Math.round(tg.kcal * 0.1 / 4 + extra), ideal: Math.round(tg.kcal * 0.05 / 4 + extra), extra: Math.round(extra) };
 }
+// ---------- поиск еды: свои блюда + USDA (2,7 тыс. продуктов, грузится в фоне) ----------
+const fNorm = x => String(x || '').toLowerCase().replace(/ё/g, 'е');
+const fWords = x => fNorm(x).split(/[^a-zа-я0-9%]+/).filter(w => w.length > 1 && !STOP.has(w));
+function foodScore(f, q, qs) {
+  const n = f._n || (f._n = fNorm(f.ru)), cur = f.src == 'usda' ? 0 : 1.5;
+  if (n == q) return 12 + cur;
+  if (n.startsWith(q)) return (/^[^ ,(]+/.exec(n)[0] == q ? 10.5 : 9) + cur - n.length / 200;
+  const W = f._w || (f._w = fWords(f.ru + ' ' + (f.en || '')));
+  let hit = 0, first = 0;
+  for (const w of qs) { const st = w.length == 4 ? w.slice(0, 3) : stem(w); const i = W.findIndex(x => x.startsWith(st) || (st.length > 4 && x.startsWith(st.slice(0, -1)))); if (i >= 0) { hit++; if (i == 0) first = 1; } }
+  if (!qs.length || hit < qs.length) return hit && qs.length > 2 && hit >= qs.length - 1 ? 2 + cur / 2 : 0;
+  return 5 + first + cur - Math.min(1.5, W.length * 0.06);
+}
+function searchFood(q, lim = 40) {
+  q = fNorm(q).trim().replace(/\s+/g, ' '); if (!q) return [];
+  const qs = fWords(q);
+  return FOODS.map(f => [f, foodScore(f, q, qs)]).filter(x => x[1] > 0).sort((a, b) => b[1] - a[1]).slice(0, lim).map(x => x[0]);
+}
 function findFood(name) {
-  const q = String(name || '').toLowerCase().trim(); if (q.length < 3) return null;
-  const w = q.split(/[\s,(]+/)[0];
-  return FOODS.find(f => f.ru.toLowerCase() == q) || FOODS.find(f => f.ru.toLowerCase().startsWith(q)) || FOODS.find(f => w.length > 3 && f.ru.toLowerCase().startsWith(w)) || null;
+  const q = fNorm(name).trim(); if (q.length < 3) return null;
+  const qs = fWords(q), r = searchFood(q, 1)[0];
+  return r && foodScore(r, q, qs) >= 5 ? r : null;
+}
+async function loadUsda() {
+  if (FOODS.some(f => f.src == 'usda')) return;
+  try {
+    const U = await fetch('data/foods_usda.json').then(r => r.json());
+    FOODS.push(...U.map(a => ({ id: a[0], ru: a[1], cat: a[2], k: a[3], p: a[4], f: a[5], c: a[6], s: a[7], gi: a[8], pg: a[9], pn: a[10], src: 'usda' })));
+    if ($('#fq')) fList();
+  } catch (e) { }
 }
 // сахар и ГИ для блюда, которое распознал ИИ: берём из базы похожего продукта, иначе осторожная оценка
 function guessSG(name, c, g) { const m = findFood(name); if (m && m.c > 0) return { s: r1(Math.min(c, m.s * c / m.c)), gi: m.gi || 0 }; return { s: r1(c * 0.25), gi: c >= 5 ? 55 : 0 }; }
@@ -591,6 +685,15 @@ function mountBody() {
     if (S.flashAfter) { const list = S.flashAfter; S.flashAfter = null; list.forEach((m, i) => setTimeout(() => S.body3d?.flash(m), 300 + i * 250)); }
   } catch (e) { el.innerHTML = `<div class="empty">3D не запустилось на этом устройстве: ${esc(e.message)}</div>`; }
 }
+// почему мышца восстанавливается так быстро или медленно
+function recWhy(m) {
+  const sp = recSpeed()[m], nu = nutriSlow(), base = SMALL.has(m) ? 16 : 24, hl = halfLife(m), L = [];
+  L.push(`Половина усталости уходит за ${nf(hl, 0)} ч (обычно ${base} ч).`);
+  if (sp) L.push(sp.f < 0.95 ? `Ты восстанавливаешься быстрее среднего: в ${Math.round(sp.r * 100)}% случаев через 1-3 дня результат не падал (${sp.n} замеров).` : sp.f > 1.05 ? `Восстановление медленнее среднего: через 1-3 дня результат часто падал (${sp.n} замеров).` : `Скорость восстановления средняя (${sp.n} замеров).`);
+  if (nu.why.length) L.push(`Замедляет: ${nu.why.join(' и ')} за последние дни (в среднем ${nu.kc} ккал, белок ${nu.pr} г).`);
+  L.push('Тяжёлый подход (до отказа, близко к рекорду) утомляет сильнее лёгкого. 100% усталости ≈ 6 тяжёлых подходов.');
+  return `<details class="xs mu" style="margin-top:8px"><summary style="cursor:pointer">Как считается восстановление</summary><div style="margin-top:6px;line-height:1.5">${L.map(esc).join('<br>')}</div></details>`;
+}
 function openMuscle(m) {
   S.body3d?.select(m);
   const st = S.stats[m] || { xp: 0, level: 1 }, lv = st.level || 1, a = xpFor(lv), b = xpFor(lv + 1), pct = Math.max(0, Math.min(100, (st.xp - a) / (b - a) * 100));
@@ -599,7 +702,7 @@ function openMuscle(m) {
   const myRecs = Object.values(S.recs).filter(r => (EX[r.ex]?.m?.[m] || 0) >= 1).sort((x, y) => y.e1rm - x.e1rm).slice(0, 3);
   let tip;
   if (R[m] < 60) tip = `Мышца ещё восстанавливается (${R[m]}%). Дай ей ${R[m] < 30 ? '1-2 дня' : 'день'}, качай другие.`;
-  else if (!MINOR.has(m) && wk < 6) tip = `За неделю всего ${nf(wk, 1)} подх. Для роста нужно 10-20. Добавь 2-3 упражнения ниже.`;
+  else if (!MINOR.has(m) && wk < 10) tip = `За неделю всего ${nf(wk, 1)} подх. Для роста нужно 10-20. Добавь 2-3 упражнения ниже.`;
   else if (wk > 20) tip = `${nf(wk, 1)} подходов за неделю - это много. Больше не всегда лучше: следи за восстановлением.`;
   else tip = 'Объём в норме. Повышай рабочий вес, когда добиваешь верх диапазона повторов.';
   const nxt = METAL_AT[mi + 1];
@@ -608,6 +711,7 @@ function openMuscle(m) {
     <div class="grid2"><div class="stat"><b style="color:${REC(R[m])}">${R[m]}%</b><span>восстановление</span></div><div class="stat"><b>${nf(wk, 1)}</b><span>подходов за 7 дней</span></div></div>
     <div class="hint" style="margin-top:10px">${esc(tip)}</div>
     <div class="xs mu" style="margin-top:6px">${last[m] ? 'Последний раз качал ' + ago(last[m]) : 'Ещё не качал в последние дни'}</div>
+    ${recWhy(m)}
     ${myRecs.length ? `<h3 style="margin-top:14px">Твои рекорды</h3>${myRecs.map(r => `<div class="li"><div class="sp">${esc(exName(r.ex))}</div><b>${nf(r.w, 1)}×${r.reps}</b><span class="xs mu">≈${nf(r.e1rm)} кг</span></div>`).join('')}` : ''}
     <h3 style="margin-top:14px">Лучшие упражнения</h3>${best.map(e => `<div class="li"><button class="ib" style="width:34px;height:34px;flex:none;font:italic 600 16px var(--serif)" data-a="exInfo" data-k="${e.id}">i</button><div class="sp">${esc(e.ru)}</div>${S.w ? `<button class="b s" data-a="addEx" data-k="${e.id}">${IC.plus}</button>` : ''}</div>`).join('')}`,
     () => S.body3d?.select(null));
@@ -625,7 +729,17 @@ function trainHtml() {
     ${S.progs.length ? S.progs.map(p => `<div style="margin-top:10px"><div class="row"><b class="sp">${esc(p.name)}</b><button class="b s g" data-a="editProg" data-k="${p.id}">Изменить</button></div><div class="chips" style="margin-top:6px">${p.days.map((d, i) => `<button class="chip" data-a="startDay" data-k="${p.id}" data-i="${i}">▶ ${esc(d.name)}</button>`).join('')}</div></div>`).join('')
       : `<div class="mu sm" style="margin-bottom:8px">Выбери шаблон или собери свою программу с рабочими весами.</div>${TPL.map((t, i) => `<button class="opt" data-a="useTpl" data-k="${i}"><span class="e">${["I","II","III","IV","V"][i] || i + 1}</span><span class="sp"><b>${t.name}</b><div class="xs mu">${t.days.map(d => d.name).join(' · ')}</div></span>${IC.fwd}</button>`).join('')}`}
   </div>
+  ${weekNorm()}
   <div class="card"><h3>${t('История')}</h3>${hist.length ? hist.map(w => `<div class="li" data-a="openWork" data-k="${w.id}"><div class="sp"><b>${esc(w.name || 'Тренировка')}</b><div class="xs mu">${fdate(w.started_at)} · ${S.sets.filter(s => s.workout_id == w.id && s.kind != 'warm').length || ''} подх.</div></div><span class="tag" style="color:var(--gold)">+${nf(w.xp)} XP</span></div>`).join('') : '<div class="empty">Пока пусто. Первая тренировка - первый уровень.</div>'}</div>`;
+}
+// недельная норма: 10-20 рабочих подходов на мышцу за 7 дней
+function weekNorm() {
+  const wk = weekly(), M = ['chest', 'lats', 'midback', 'delt_m', 'delt_r', 'biceps', 'triceps', 'quads', 'hams', 'glutes', 'calves', 'abs'];
+  const col = v => v < 10 ? 'var(--gold)' : v <= 20 ? 'var(--grn)' : 'var(--red)';
+  const low = M.filter(m => wk[m] < 10).length;
+  return `<div class="card"><div class="row"><h3 class="sp">Недельная норма</h3><span class="xs mu">10-20 подходов</span></div>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;margin-top:8px">${M.map(m => `<div data-a="muscle" data-k="${m}" style="cursor:pointer"><div class="row xs"><span class="sp">${MN[m]}</span><b style="color:${col(wk[m])}">${nf(wk[m], 0)}</b></div><div class="bar" style="height:5px;margin-top:3px;position:relative"><i style="width:${Math.min(100, wk[m] / 20 * 100)}%;background:${col(wk[m])}"></i><span style="position:absolute;left:50%;top:-2px;bottom:-2px;width:1px;background:#ffffff40"></span></div></div>`).join('')}</div>
+    <div class="xs mu" style="margin-top:8px">${low ? `Не добрано у ${low} мышц - жёлтые. Зелёный - в норме, красный - перебор.` : 'Все основные мышцы в норме. Так держать.'}</div></div>`;
 }
 function chatBar() {
   return `<div class="wbar"><div class="row"><input class="in" id="wq" autocomplete="off" enterkeyhint="send" placeholder="${S.w ? 'Что сделал? «жим 80 на 8 три подхода»' : 'Напиши упражнение - тренировка начнётся'}" data-k13="wSend"><button class="b v" style="width:52px;padding:0;flex:none" data-a="wSend">→</button></div></div>`;
@@ -976,6 +1090,7 @@ const A = {
       else { el.disabled = false; el.textContent = 'Завершить тренировку'; return toast('Ошибка сохранения: ' + e.message, 1); }
     }
     S.w = null; LS.set('w', null);
+    if (res) res.tips = stopTips([...new Set(sets.map(s => s.ex))]).trim();
     showResult(res, sets.length);
   },
   async wSend(el) {
@@ -1001,7 +1116,7 @@ const A = {
       saveW(); S.tab = 'train'; render(); setTimeout(() => $('#wq')?.focus(), 50); return;
     }
     const r = logToWorkout(ok);
-    S.w.log.push({ q: txt, a: r.text + (miss.length ? `\nНе понял: ${miss.map(m => m.name).join(', ')}` : ''), undo: r.undo });
+    S.w.log.push({ q: txt, a: r.text + (miss.length ? `\nНе понял: ${miss.map(m => m.name).join(', ')}` : '') + stopTips(ok.map(x => x.ex)), undo: r.undo });
     S.w.log = S.w.log.slice(-30); saveW(); vib([15, 40, 15]); startRest(isCompound(ok[ok.length - 1].ex) ? 150 : 90);
     S.tab = 'train'; render();
     setTimeout(() => { const c = $('#ex' + S.w.items.findIndex(it => it.ex == ok[ok.length - 1].ex)); c && c.scrollIntoView({ behavior: 'smooth', block: 'center' }); $('#wq')?.focus(); }, 60);
@@ -1161,14 +1276,19 @@ function exScore(e, q, qw) {
   if (n.startsWith(q)) return 6;
   if (syn.some(x => x.startsWith(q))) return 5;
   if (n.includes(q)) return 4;
-  if (syn.some(x => x.length > 6 && q.includes(x))) return 4.5;
   const words = (n + ' ' + syn.join(' ') + ' ' + norm(e.en)).split(/[\s\-,()/«»"]+/).filter(Boolean);
   const qs = qw.filter(w => !STOP.has(w));
   if (!qs.length) return 0;
-  const hit = qs.filter(w => { const st = stem(w); return words.some(x => x.startsWith(st)); }).length;
-  if (hit == qs.length) return qs.length > 1 ? 3.5 + Math.min(0.4, hit * 0.1) : 2.5;
+  const hit = qs.filter(w => { const st = stem(w); return words.some(x => x.startsWith(st)); }).length, cov = hit / qs.length;
+  // фраза из синонимов целиком внутри запроса («подтягивания» в «подтягивания узким хватом»)
+  const inSyn = syn.some(x => x.length > 6 && q.includes(x));
+  // лишние слова в названии, которых нет в запросе: при равенстве выигрывает более точное упражнение
+  const nw = n.split(/[\s\-,()/«»"]+/).filter(w => w.length > 1 && !STOP.has(w));
+  const extra = nw.filter(w => !qs.some(x => w.startsWith(stem(x)) || x.startsWith(stem(w)))).length;
+  if (cov == 1) return (qs.length > 1 ? 3.6 + Math.min(0.4, hit * 0.1) : 2.5) + (inSyn ? 0.3 : 0) - Math.min(0.5, extra * 0.1);
+  if (inSyn) return cov >= 0.5 ? 2.4 + cov : 1 + cov;
   if (syn.some(x => x.includes(q))) return 2.4;
-  if (qs.length > 1 && hit / qs.length >= 0.5) return 1 + hit / qs.length;  // частичное совпадение - для подсказок
+  if (qs.length > 1 && cov >= 0.5) return 1 + cov;  // частичное совпадение - для подсказок
   return 0;
 }
 function searchEx(q, m) {
@@ -1337,9 +1457,9 @@ function fList() {
   const q = ($('#fq')?.value || '').trim().toLowerCase();
   let L;
   if (!q) L = S.fRecent.map(f => ({ rec: f }));
-  else L = FOODS.map(f => { const n = f.ru.toLowerCase(); return [f, n.startsWith(q) ? 3 : n.includes(q) ? 2 : (f.en || '').toLowerCase().includes(q) ? 1 : 0]; }).filter(x => x[1]).sort((a, b) => b[1] - a[1]).slice(0, 40).map(x => ({ f: x[0] }));
-  $('#fl').innerHTML = (!q && L.length ? '<div class="xs mu" style="margin:6px 0">Недавние</div>' : '') + (L.map(x => x.f ? `<div class="li" data-a="fPick" data-k="${x.f.id}"><div class="sp"><b>${esc(x.f.ru)}</b><div class="xs mu">на 100 г: ${x.f.k} ккал · Б ${x.f.p} · Ж ${x.f.f} · У ${x.f.c}${x.f.gi ? ` · ГИ ${x.f.gi}` : ''}</div></div>${IC.plus}</div>`
-    : `<div class="li" data-a="fRe" data-k="${esc(x.rec.id)}"><div class="sp"><b>${esc(x.rec.name)}</b><div class="xs mu">${nf(x.rec.g)} г · ${nf(x.rec.kcal)} ккал</div></div>${IC.plus}</div>`).join('') || (q ? '<div class="empty sm">Нет в базе. Попробуй «Словами» или «Вручную»</div>' : '<div class="mu sm">Начни вводить название</div>'));
+  else L = searchFood(q).map(f => ({ f }));
+  $('#fl').innerHTML = (!q && L.length ? '<div class="xs mu" style="margin:6px 0">Недавние</div>' : '') + (L.map(x => x.f ? `<div class="li" data-a="fPick" data-k="${x.f.id}"><div class="sp"><b>${esc(x.f.ru)}</b><div class="xs mu">на 100 г: ${x.f.k} ккал · Б ${x.f.p} · Ж ${x.f.f} · У ${x.f.c}${x.f.gi ? ` · ГИ ${x.f.gi}` : ''}${x.f.src == 'usda' ? ' · USDA' : ''}</div></div>${IC.plus}</div>`
+    : `<div class="li" data-a="fRe" data-k="${esc(x.rec.id)}"><div class="sp"><b>${esc(x.rec.name)}</b><div class="xs mu">${nf(x.rec.g)} г · ${nf(x.rec.kcal)} ккал</div></div>${IC.plus}</div>`).join('') || (q ? '<div class="empty sm">Нет в базе. Попробуй «Словами» или «Фото» - посчитает ИИ</div>' : '<div class="mu sm">Начни вводить название</div>')) + (q && L.some(x => x.f?.src == 'usda') ? '<div class="xs mu" style="margin:10px 0 4px;opacity:.7">USDA FoodData Central, перевод Begemotik-data (ODbL 1.0)</div>' : '');
 }
 A.fPick = el => {
   const f = FOODS.find(x => x.id == el.dataset.k);
@@ -1355,22 +1475,68 @@ A.fRe = async el => { const f = S.food.find(x => x.id == el.dataset.k); await ad
 A.fMan = async () => { const n = $('#mn').value.trim(), k = +$('#mk').value.replace(',', '.'); if (!n || !k) return toast('Название и калории', 1); await addRows([{ name: n, g: 0, kcal: k, p: +$('#mp').value.replace(',', '.') || 0, f: +$('#mf').value.replace(',', '.') || 0, c: +$('#mc').value.replace(',', '.') || 0, s: +$('#ms').value.replace(',', '.') || 0, gi: 0, src: 'manual' }]); };
 A.fText = async el => { const t = $('#ftx').value.trim(); if (t.length < 3) return; el.disabled = true; el.textContent = 'Считаю...'; try { aiFoodResult(await DB.kbju({ text: t })); } catch (e) { toast(e.message, 1); } el.disabled = false; el.textContent = 'Посчитать'; };
 const HARAM = /свинин|бекон|ветчин|сало\b|вин[оа]\b|пиво|коньяк|водк|ликёр|ликер|ром\b|желатин|кармин|e120|e441|e542/i;
-function aiFoodResult(r) {
-  if (!r?.food) { $('#fres').innerHTML = '<div class="empty">Не вижу тут еды. Попробуй ещё раз</div>'; return; }
+function aiFoodResult(r, photo) {
+  if (!r?.food) { $('#fres').innerHTML = '<div class="empty">Не вижу тут еды. Попробуй сфотографировать ближе и при свете</div>'; return; }
   S.fAi = r.items;
-  const warn = P().halal && r.items.some(i => HARAM.test(i.name));
-  $('#fres').innerHTML = `<h3 style="margin-top:12px">${esc(r.title || 'Что нашёл')}</h3>${r.descr ? `<div class="xs mu">${esc(r.descr)}</div>` : ''}
+  const warn = P().halal && r.items.some(i => HARAM.test(i.name)), cf = { high: 'высокая', mid: 'средняя', low: 'низкая' }[r.conf] || 'средняя';
+  $('#fres').innerHTML = `<div class="enter-r"><h3 style="margin-top:4px">${esc(r.title || 'Что нашёл')}</h3>${r.descr ? `<div class="xs mu">${esc(r.descr)}</div>` : ''}
+    ${photo ? '' : `<div class="big" style="font-size:34px;margin-top:8px" data-cnt="${r.tot?.kcal || 0}" data-post=" ккал">0</div>`}
+    <div id="faT"></div>
     ${warn ? '<div class="hint dn">В составе может быть не халяль - проверь.</div>' : ''}
-    ${r.items.map((i, k) => `<div class="fi"><input type="checkbox" checked id="fa${k}"><div class="sp">${esc(i.name)}<div class="xs mu">${nf(i.kcal)} ккал · Б ${nf(i.p, 1)}</div></div><input class="in" style="width:80px;height:38px;text-align:center" inputmode="numeric" id="fag${k}" value="${i.g}"><span class="xs mu">г</span></div>`).join('')}
-    ${r.note ? `<div class="xs mu" style="margin-top:6px">${esc(r.note)}</div>` : ''}<button class="b p w" style="margin-top:12px" data-a="fAiAdd">Добавить отмеченное</button>`;
+    ${r.items.map((i, k) => `<div class="fi"><input type="checkbox" checked id="fa${k}" data-in="faChk"><div class="sp">${esc(i.name)}${i.fid ? '<span class="fdb" title="' + esc(i.db || '') + '">база</span>' : '<span class="fdb ai">≈ ИИ</span>'}<div class="xs mu" id="fak${k}"></div></div><input class="in" style="width:76px;height:38px;text-align:center" inputmode="numeric" id="fag${k}" value="${i.g}" data-in="fag"><span class="xs mu">г</span></div>`).join('')}
+    <div class="xs mu" style="margin-top:8px">Точность оценки: ${cf}${r.matched ? ` · ${r.matched} из ${r.items.length} сверено с базой` : ''}${r.grams2 ? ' · граммы оценены дважды' : ''}. Поправь граммы, если знаешь точнее.</div>
+    ${r.note ? `<div class="xs mu" style="margin-top:4px">${esc(r.note)}</div>` : ''}
+    ${photo && S.fImg ? `<div class="row" style="margin-top:10px"><input class="in sp" id="fhint2" placeholder="Что не так? «это говядина, не курица»"><button class="b s" data-a="fRedo">Пересчитать</button></div>` : ''}
+    <button class="b p w" style="margin-top:12px" data-a="fAiAdd">Добавить отмеченное</button></div>`;
+  aiTotals(); countUp($('#fres'));
 }
-A.fAiAdd = async () => { const rows = []; S.fAi.forEach((i, k) => { if (!$('#fa' + k).checked) return; const g = +$('#fag' + k).value || i.g, m = i.g ? g / i.g : 1; const sg = guessSG(i.name, i.c * m, g); rows.push({ name: i.name, g, kcal: r1(i.kcal * m), p: r1(i.p * m), f: r1(i.f * m), c: r1(i.c * m), s: sg.s, gi: sg.gi, src: 'ai' }); }); if (rows.length) await addRows(rows); };
+A.fAiAdd = async () => { const rows = []; S.fAi.forEach((i, k) => { if (!$('#fa' + k).checked) return; const g = +$('#fag' + k).value.replace(',', '.') || i.g, m = i.g ? g / i.g : 1; const sg = i.s != null ? { s: r1(i.s * m), gi: i.gi || 0 } : guessSG(i.name, i.c * m, g); rows.push({ name: i.name, g, kcal: r1(i.kcal * m), p: r1(i.p * m), f: r1(i.f * m), c: r1(i.c * m), s: sg.s, gi: sg.gi, src: 'ai', food_id: i.fid || null }); }); if (rows.length) await addRows(rows); };
 async function addRows(rows) { try { await DB.addFood(rows.map(r => ({ ...r, meal: S.fMeal }))); closeSheet(true); render(); toast('Добавлено'); vib(15); } catch (e) { toast(e.message, 1); } }
 async function photoToData(file) {
   const img = await createImageBitmap(file); const k = Math.min(1, 1024 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
   return c.toDataURL('image/jpeg', 0.82);
 }
+
+// ---------- фото-подсчёт: размытое фото, луч сканера, проценты до 100 ----------
+function scanHtml(url) {
+  return `<div class="scan" id="scan"><img src="${url}" alt=""><div class="sg"></div><div class="sl"></div>
+    <div class="sc"><svg viewBox="0 0 120 120"><circle cx="60" cy="60" r="52" stroke="#ffffff22"/><circle id="scr" cx="60" cy="60" r="52" stroke="var(--gold)" stroke-dasharray="327" stroke-dashoffset="327"/></svg><div class="pc" id="scp">0%</div><div class="st" id="scs">Ищу продукты на фото</div></div>
+    <div class="tot" id="sctot"></div></div>`;
+}
+function scanRun() {
+  const STEPS = [[0, 'Ищу продукты на фото'], [22, 'Оцениваю порции по тарелке'], [45, 'Перепроверяю граммы'], [62, 'Сверяю с базой продуктов'], [82, 'Считаю калории и БЖУ']];
+  const t0 = performance.now(); let p = 0, stop = false, last = '';
+  const draw = v => { const r = $('#scr'), t = $('#scp'), s = $('#scs'); if (!r) return; r.style.strokeDashoffset = 327 * (1 - v / 100); t.textContent = Math.floor(v) + '%'; const st = STEPS.filter(x => v >= x[0]).pop()[1]; if (st != last) { last = st; s.textContent = st; vib(6); } };
+  const tick = () => { if (stop) return; const sec = (performance.now() - t0) / 1000; p = 96 * (1 - Math.exp(-sec / 7)); draw(p); requestAnimationFrame(tick); };
+  tick();
+  return {
+    finish: ok => new Promise(res => {
+      stop = true; const a = p, t1 = performance.now();
+      const go = () => { const k = Math.min(1, (performance.now() - t1) / 450); draw(a + (100 - a) * (1 - Math.pow(1 - k, 3))); if (k < 1) return requestAnimationFrame(go); if (ok) { $('#scs') && ($('#scs').textContent = 'Готово'); vib([12, 40, 20]); } setTimeout(() => { $('#scan')?.classList.add('done'); res(); }, 250); };
+      go();
+    }),
+    fail() { stop = true; $('#scan')?.classList.add('done'); }
+  };
+}
+// пересчёт итога при правке граммов
+function aiTotals() {
+  if (!S.fAi) return;
+  let t = { kcal: 0, p: 0, f: 0, c: 0 };
+  S.fAi.forEach((i, k) => { const cb = $('#fa' + k); if (!cb?.checked) return; const g = +($('#fag' + k)?.value || '').replace(',', '.') || 0, m = i.g ? g / i.g : 1; t.kcal += i.kcal * m; t.p += i.p * m; t.f += i.f * m; t.c += i.c * m; const kc = $('#fak' + k); if (kc) kc.textContent = nf(i.kcal * m) + ' ккал · Б ' + nf(i.p * m, 1) + ' · Ж ' + nf(i.f * m, 1) + ' · У ' + nf(i.c * m, 1); });
+  const box = $('#faT'); if (box) box.innerHTML = aiMac(t);
+  const tot = $('#sctot'); if (tot) tot.innerHTML = `<b>${nf(t.kcal)}</b> <span>ккал</span>`;
+}
+function aiMac(t) {
+  const sum = t.p * 4 + t.f * 9 + t.c * 4 || 1;
+  return `<div class="mac"><div style="color:#ff8a7a"><b>${nf(t.p, 1)}</b><span>белки, г</span><i style="width:${Math.round(t.p * 400 / sum)}%"></i></div><div style="color:#ffcf6a"><b>${nf(t.f, 1)}</b><span>жиры, г</span><i style="width:${Math.round(t.f * 900 / sum)}%"></i></div><div style="color:#8ec7ff"><b>${nf(t.c, 1)}</b><span>углеводы, г</span><i style="width:${Math.round(t.c * 400 / sum)}%"></i></div></div>`;
+}
+A.fRedo = async el => {
+  const h = $('#fhint2')?.value.trim(); if (!S.fImg || !h) return toast('Напиши, что поправить', 1);
+  $('#fbox').innerHTML = scanHtml(S.fUrl) + '<div id="fres"></div>';
+  const sc = scanRun();
+  try { const r = await DB.kbju({ image: S.fImg, hint: h }); await sc.finish(r?.food); aiFoodResult(r, true); } catch (er) { sc.fail(); toast(er.message, 1); }
+};
 
 // ---------- редактор программы ----------
 function editProg(p) {
@@ -1424,6 +1590,7 @@ function showResult(res, nsets) {
   S.tab = 'hero'; render();
   sheet(`<div style="text-align:center"><div class="xs mu">${res.day ? 'Добавлено к тренировке дня' : 'Тренировка завершена'} · ${nsets} подходов</div><div class="big pop" style="font-size:52px;margin:6px 0" data-cnt="${res.xp}" data-pre="+" data-post=" XP">+0 XP</div>
     ${heroUp ? `<div class="lvup pop" style="font-size:16px">ГЕРОЙ ДОСТИГ ${res.hero} УРОВНЯ</div>` : ''}</div>
+    ${res.tips ? `<div class="hint dn" style="white-space:pre-line;margin-bottom:10px">${esc(res.tips)}</div>` : ''}
     ${ups.length ? `<div class="card" style="border-color:#d6c3a055"><h3>Новый уровень</h3>${ups.map(m => `<div class="res-m"><span class="dot" style="background:${lvColor(m.lv)[1]}"></span><span class="sp">${MN[m.m]}</span><span class="lvup">${m.lv0} → ${m.lv}</span></div>`).join('')}</div>` : ''}
     ${(res.prs || []).length ? `<div class="card"><h3>Личные рекорды</h3>${res.prs.map(p => `<div class="res-m"><span class="sp">${esc(exName(p.ex))}</span><b>${nf(p.w, 1)}×${p.reps}</b><span class="xs mu">≈${nf(p.e1rm)} кг</span></div>`).join('')}</div>` : ''}
     <div class="card"><h3>Опыт по мышцам</h3>${(res.muscles || []).slice(0, 10).map(m => `<div class="res-m"><span class="sp sm">${MN[m.m]}</span><div class="bar gold" style="width:40%"><i style="width:${Math.min(100, m.gain / Math.max(...res.muscles.map(x => x.gain)) * 100)}%"></i></div><b class="sm" style="width:46px;text-align:right">+${nf(m.gain)}</b></div>`).join('')}</div>
@@ -1472,14 +1639,23 @@ document.addEventListener('input', e => {
   if (k == 'exq') exList();
   if (k == 'fq') fList();
   if (k == 'fg') fCalc(el.dataset.k);
+  if (k == 'fag' || k == 'faChk') aiTotals();
   if (k == 'epName') S.ep.name = el.value;
   if (k == 'epDay') S.ep.days[+el.dataset.i].name = el.value;
   if (k == 'epIt') { const it = S.ep.days[+el.dataset.i].items[+el.dataset.j], v = el.value; if (el.dataset.f == 'sets') it.sets = +v || 3; if (el.dataset.f == 'w') it.w = +v.replace(',', '.') || null; if (el.dataset.f == 'rr') { const m = v.match(/(\d+)\D+(\d+)/); if (m) { it.rmin = +m[1]; it.rmax = +m[2]; } } }
 });
 document.addEventListener('change', async e => {
   const el = e.target; if (el.dataset.in != 'fphoto' || !el.files[0]) return;
-  $('#fres').innerHTML = '<div class="loader" style="min-height:120px"><div class="spin"></div><div class="xs">ИИ смотрит на еду...</div></div>';
-  try { const img = await photoToData(el.files[0]); aiFoodResult(await DB.kbju({ image: img, hint: $('#fhint')?.value || '' })); } catch (er) { $('#fres').innerHTML = ''; toast(er.message, 1); }
+  const file = el.files[0], hint = $('#fhint')?.value || '';
+  S.fUrl && URL.revokeObjectURL(S.fUrl); S.fUrl = URL.createObjectURL(file);
+  $('#fbox').innerHTML = scanHtml(S.fUrl) + '<div id="fres"></div>';
+  const sc = scanRun();
+  try {
+    S.fImg = await photoToData(file);
+    const r = await DB.kbju({ image: S.fImg, hint });
+    await sc.finish(r?.food);
+    aiFoodResult(r, true);
+  } catch (er) { sc.fail(); toast(er.message, 1); }
 });
 document.addEventListener('keydown', e => { if (e.key == 'Enter' && e.target.dataset.k13) { e.preventDefault(); A[e.target.dataset.k13](e.target); } });
 setInterval(() => { const t = $('#wtime'); if (t && S.w) t.textContent = `${Math.floor((Date.now() - new Date(S.w.started_at)) / 6e4)} мин · ${S.w.items.reduce((a, it) => a + it.sets.filter(s => s.done).length, 0)} подходов`; }, 30000);
@@ -2233,7 +2409,7 @@ document.addEventListener('focusin', e => { const f = e.target.closest?.('.afl')
 async function boot() {
   try {
     const [ex, fd] = await Promise.all([fetch('data/exercises.json').then(r => r.json()), fetch('data/foods.json').then(r => r.json())]);
-    EXL = ex.map(foldEx); EX = Object.fromEntries(EXL.map(e => [e.id, e])); FOODS = fd;
+    EXL = ex.map(foldEx); EX = Object.fromEntries(EXL.map(e => [e.id, e])); FOODS = fd; setTimeout(loadUsda, 1500);
   } catch (e) { $('#app').innerHTML = '<div class="empty">Нет интернета для первого запуска. Подключись и обнови страницу.</div>'; return; }
   if (DEMO) { await DB.load(); walkDemo(); if (location.hash == '#walk') S.tab = 'walk'; S.anim = 'enter-r'; render(); return; }
   const c = LS.get('cache', null);

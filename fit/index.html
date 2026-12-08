@@ -471,11 +471,36 @@ input.in,select.in,textarea.in{background:#0f0d0c;border:1px solid var(--ln);bor
 .ademo svg{width:16px;height:16px}
 .anote{text-align:center;font-size:11.5px;color:var(--mu2);margin-top:14px}
 .anote a{color:var(--mu)}
+
+/* фото-подсчёт калорий: размытое фото, сканер, проценты */
+.scan{position:relative;border-radius:24px;overflow:hidden;aspect-ratio:4/5;max-height:50vh;margin:8px auto 12px;background:#000;width:100%}
+.scan img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;filter:blur(16px) saturate(1.25) brightness(.6);transform:scale(1.12);transition:filter 1s var(--ease,ease),transform 1s var(--ease,ease)}
+.scan .sl{position:absolute;left:0;right:0;height:38%;top:-38%;background:linear-gradient(180deg,transparent,#d6c3a033 60%,#f5e6c8aa 98%,transparent);animation:scanY 2.4s cubic-bezier(.45,0,.55,1) infinite}
+.scan .sg{position:absolute;inset:0;background:repeating-linear-gradient(0deg,#ffffff07 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,#ffffff07 0 1px,transparent 1px 22px);transition:opacity .5s}
+.scan .sc{position:absolute;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#fff;transition:opacity .45s,transform .45s}
+.scan .sc svg{width:132px;height:132px;transform:rotate(-90deg)}
+.scan .sc circle{fill:none;stroke-width:7;stroke-linecap:round}
+.scan .pc{position:absolute;font:800 30px Manrope;letter-spacing:-.5px}
+.scan .st{font:600 13px Manrope;opacity:.9;min-height:18px;text-shadow:0 1px 8px #000}
+.scan .tot{position:absolute;left:0;right:0;bottom:0;padding:44px 16px 14px;background:linear-gradient(180deg,transparent,#000c);color:#fff;opacity:0;transform:translateY(12px);transition:opacity .5s .5s,transform .6s .5s var(--spring,ease)}
+.scan .tot b{font:800 34px Manrope;letter-spacing:-.6px}
+.scan.done img{filter:none;transform:none}
+.scan.done .sl,.scan.done .sg{opacity:0;animation:none}
+.scan.done .sc{opacity:0;transform:scale(.9)}
+.scan.done .tot{opacity:1;transform:none}
+@keyframes scanY{0%{top:-38%}100%{top:100%}}
+.mac{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0}
+.mac div{background:var(--c2);border-radius:14px;padding:10px;text-align:center}
+.mac b{display:block;font:800 18px Manrope}.mac span{font-size:11px;color:var(--mu)}
+.mac i{display:block;height:3px;border-radius:3px;margin-top:6px;background:currentColor;opacity:.8}
+.fdb{font-size:10px;font-weight:700;padding:1px 6px;border-radius:6px;background:#3ddc8422;color:#8fe0a8;margin-left:4px;vertical-align:1px}
+.fdb.ai{background:#ffffff12;color:var(--mu)}
+@media (prefers-reduced-motion:reduce){.scan .sl{animation:none;opacity:.4}}
 </style>
 </head>
 <body>
 <div id="app"><div class="loader"><div class="spin"></div></div></div>
 <nav class="nav hide" id="nav"></nav>
-<script type="module" src="app.js?v=16"></script>
+<script type="module" src="app.js?v=17"></script>
 </body>
 </html>
