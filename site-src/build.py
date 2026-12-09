@@ -450,6 +450,7 @@ def jsonld(l, t):
             {"@type": "LocationFeatureSpecification", "name": "Power outlets", "value": True},
             {"@type": "LocationFeatureSpecification", "name": "Halal", "value": True}],
         "acceptsReservations": False,
+        "employee": {"@type": "Person", "name": t['c_exec_v'], "jobTitle": t['c_exec']},
         "sameAs": [IG, GIS],
         "potentialAction": {"@type": "OrderAction", "target": BASE + "app/"},
         "hasMenu": {"@type": "Menu", "name": t['menu_h'], "url": url + "#menu", "hasMenuSection": sections},
@@ -558,7 +559,8 @@ def page(l):
     w('<div><dt>%s</dt><dd>%s</dd></div>' % (e(t['c_addr']), e(t['addr_full'])))
     w('<div><dt>%s</dt><dd>%s</dd></div>' % (e(t['c_hours']), e(t['c_hours_v'])))
     w('<div><dt>%s</dt><dd><a href="%s" target="_blank" rel="noopener">+7 700 555 00 27</a></dd></div>' % (e(t['c_wa']), wa))
-    w('<div><dt>%s</dt><dd><a href="%s" target="_blank" rel="noopener">@degirmen_navoi</a></dd></div></dl>' % (e(t['c_ig']), IG))
+    w('<div><dt>%s</dt><dd><a href="%s" target="_blank" rel="noopener">@degirmen_navoi</a></dd></div>' % (e(t['c_ig']), IG))
+    w('<div><dt>%s</dt><dd>%s</dd></div></dl>' % (e(t['c_exec']), e(t['c_exec_v'])))
     w('<div class="routes"><a class="pill" href="%s" target="_blank" rel="noopener">%s</a><a class="pill" href="%s" target="_blank" rel="noopener">%s</a><a class="pill" href="%s" target="_blank" rel="noopener">%s</a></div></div>'
       % (GIS, e(t['maps'][0]), GMAP, e(t['maps'][1]), YMAP, e(t['maps'][2])))
     w('<div class="map" data-src="%s" data-link="%s"><div class="ph"><span class="pin"></span><b>%s</b><button type="button" class="pill" data-title="%s">%s</button><small>%s</small></div></div></div></section>\n'
