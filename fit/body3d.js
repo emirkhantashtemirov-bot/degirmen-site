@@ -272,29 +272,41 @@ void main(){ vec3 transformed = vec3(position);
 const NOISE = `float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){return 0.55*vn(p)+0.3*vn(p*2.07)+0.15*vn(p*4.13);}`;
-function statue(mat, U, hw, sc, mk) {
-  const UM = { value: mk }, US = { value: sc || 1 }, UC = { value: 1 };
+function statue(mat, U, hw, sc, mk, o = {}) {
+  const UM = { value: mk }, US = { value: sc || 1 }, UC = { value: 1 }, UB = o.base || { value: new THREE.Color(0xefe6d6) }, UT = { value: o.tint ?? 0 }, UR = o.breath || { value: 0 }, UL = { value: o.line ?? 0 }, UF = { value: o.fib ?? 0 };
   mat.userData.uMarble = UM; mat.userData.uCloth = UC;
+  const hf = !!o.hasFib;
   mat.onBeforeCompile = sh => {
-    sh.uniforms.uGrow = U || { value: 0 }; sh.uniforms.uMarble = UM; sh.uniforms.uS = US; sh.uniforms.uCloth = UC;
-    sh.vertexShader = 'uniform float uGrow;\nuniform float uS;\nattribute float _edge;\nattribute float _cloth;\n' + (hw ? 'attribute float _grow;\n' : '') + 'varying float vE;\nvarying float vC;\nvarying vec3 vOP;\n'
-      + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normal * uGrow' + (hw ? ' * _grow' : '') + ';\nvE = _edge; vC = _cloth; vOP = position * uS;');
-    sh.fragmentShader = 'uniform float uMarble;\nuniform float uCloth;\nvarying float vE;\nvarying float vC;\nvarying vec3 vOP;\n' + NOISE + '\n'
+    Object.assign(sh.uniforms, { uGrow: U || { value: 0 }, uMarble: UM, uS: US, uCloth: UC, uBase: UB, uTint: UT, uBr: UR, uLine: UL, uFib: UF });
+    sh.vertexShader = 'uniform float uGrow;\nuniform float uBr;\nuniform float uS;\nattribute float _edge;\nattribute float _cloth;\n' + (hw ? 'attribute float _grow;\n' : '') + (hf ? 'attribute vec3 _fib;\n' : '') + 'varying float vE;\nvarying float vC;\nvarying vec3 vOP;\nvarying vec3 vOF;\nvarying vec3 vON;\n'
+      + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normal * (uGrow + uBr)' + (hw ? ' * _grow' : '') + ';\nvE = _edge; vC = _cloth; vOP = position * uS; vON = normal; vOF = ' + (hf ? '_fib' : 'vec3(0.0)') + ';');
+    sh.fragmentShader = 'uniform float uMarble;\nuniform float uCloth;\nuniform vec3 uBase;\nuniform float uTint;\nuniform float uLine;\nuniform float uFib;\nvarying float vE;\nvarying float vC;\nvarying vec3 vOP;\nvarying vec3 vOF;\nvarying vec3 vON;\n' + NOISE + '\n'
       + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  vec3 stc = diffuseColor.rgb;                                   // цвет состояния мышцы
+  diffuseColor.rgb = mix(uBase, stc, uTint);                     // мрамор с цветным оттенком
   float nz = fbm(vOP * 9.0);
   float vein = 1.0 - smoothstep(0.0, 0.05, abs(sin((vOP.x * 2.3 + vOP.y * 4.1 + vOP.z * 1.7) * 7.0 + nz * 7.0)));
   diffuseColor.rgb *= mix(1.0, 0.9 + 0.1 * nz, uMarble);
   diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.8, vein * uMarble * 0.45);
   float cl = smoothstep(0.44, 0.56, vC) * uCloth;
+  // волокна: тонкая штриховка вдоль мышцы, видна вблизи (вдали гаснет - без ряби)
+  if (uFib > 0.0 && dot(vOF, vOF) > 0.1) { vec3 ac = normalize(cross(normalize(vON), vOF)); float ph = dot(vOP, ac) * 2100.0 + vn(vOP * vec3(60.0) + vOF * 40.0) * 5.0; float aa = 1.0 - smoothstep(0.25, 0.7, fwidth(ph) / 6.283);
+    float fb = (0.5 + 0.5 * sin(ph)) * (0.55 + 0.45 * vn(vOP * 120.0)); diffuseColor.rgb *= 1.0 - uFib * fb * aa * (1.0 - cl); }
+  // ткань: плотный непрозрачный графит, цвет мышцы не просвечивает
   float wv = 0.5 + 0.5 * sin(vOP.x * 1400.0) * sin(vOP.y * 1400.0 + vOP.z * 900.0);
-  vec3 fab = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), 0.45) * (0.42 + 0.05 * wv);
+  vec3 fab = vec3(0.0105, 0.0100, 0.0095) * (0.92 + 0.16 * wv) * (0.9 + 0.2 * nz);
   diffuseColor.rgb = mix(diffuseColor.rgb, fab, cl);
   float ln = 1.0 - smoothstep(0.0005, 0.0016, vE);
   float fw = fwidth(vC), hem = fw > 0.0005 && uCloth > 0.5 ? 1.0 - smoothstep(fw * 0.6, fw * 1.8, abs(vC - 0.5)) : 0.0;
-  diffuseColor.rgb *= 1.0 - max(ln * (0.55 - 0.15 * cl), hem * 0.7);`)
-      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.9, smoothstep(0.44, 0.56, vC) * uCloth);');
+  diffuseColor.rgb *= 1.0 - max(ln * 0.55 * (1.0 - cl), hem * 0.7);
+  // на ткани контур мышцы светится цветом её состояния + лёгкая подсветка всей мышцы
+  float lnc = (1.0 - smoothstep(0.0006, 0.0028, vE)) * cl;
+  vec3 clGlow = stc * (lnc * 1.4 + cl * 0.018) * uLine;`)
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - cl) + clGlow;')
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.82, smoothstep(0.44, 0.56, vC) * uCloth);')
+            .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  material.clearcoat *= 1.0 - smoothstep(0.44, 0.56, vC) * uCloth;\n#endif');
   };
-  mat.customProgramCacheKey = () => 'statue' + (hw ? 'w' : '');
+  mat.customProgramCacheKey = () => 'statue' + (hw ? 'w' : '') + (hf ? 'f' : '');
   return mat;
 }
 function growify(mat, U, hw) {
@@ -321,6 +333,8 @@ export const SKINS = {
 };
 
 // ---------- сцена ----------
+// сила дыхания по группам (метры): грудь и широчайшие расширяются, пресс на вдохе слегка подтягивается
+const BREATH = { chest: 0.0019, chest_up: 0.0016, serratus: 0.0012, lats: 0.0013, midback: 0.0009, traps: 0.0007, obliques: 0.0006, abs: -0.0006, delt_f: 0.0004, delt_m: 0.0003, delt_r: 0.0004 };
 export function createBody(el, opt = {}) {
   const ST = opt.style || '';
   const REAL = !!opt.model;                      // настоящая анатомическая модель (glTF)
@@ -349,12 +363,14 @@ export function createBody(el, opt = {}) {
     // кинематографичный свет: мягкая комната для отражений, тёплый ключ с тенью, холодный контур сзади, подсветка снизу
     try { const pm = new THREE.PMREMGenerator(renderer); scene.environment = pm.fromScene(new RoomEnvironment(), 0.04).texture; pm.dispose(); } catch (e) { }
     scene.add(L.hemi = new THREE.HemisphereLight(0xfff4e6, 0x3a2a20, 0.55));
-    L.key = new THREE.DirectionalLight(0xfff0dc, 2.4); L.key.position.set(0.9, 4.2, 2.2);
+    L.key = new THREE.DirectionalLight(0xfff0dc, 2.6); L.key.position.set(0.9, 4.2, 2.2);
     if (renderer.shadowMap.enabled) { L.key.castShadow = true; L.key.shadow.mapSize.set(1024, 1024); const c = L.key.shadow.camera; c.left = -0.8; c.right = 0.8; c.top = 1.9; c.bottom = -0.1; c.near = 0.5; c.far = 7; L.key.shadow.bias = -0.0004; L.key.shadow.normalBias = 0.02; L.key.shadow.radius = 4; }
     scene.add(L.key);
-    L.rim1 = new THREE.DirectionalLight(0xffe2c2, 2.2); L.rim1.position.set(-2.6, 2.2, -2.4); scene.add(L.rim1);
-    L.rim2 = new THREE.DirectionalLight(0xffe2c2, 1.3); L.rim2.position.set(2.8, 1.4, -2.2); scene.add(L.rim2);
+    L.rim1 = new THREE.DirectionalLight(0xffe2c2, 3.3); L.rim1.position.set(-2.6, 2.2, -2.4); scene.add(L.rim1);
+    L.rim2 = new THREE.DirectionalLight(0xffe2c2, 2.1); L.rim2.position.set(2.8, 1.4, -2.2); scene.add(L.rim2);
     L.fill = new THREE.DirectionalLight(0xffc89a, 0.35); L.fill.position.set(0, -0.6, 2.4); scene.add(L.fill);
+    { const hc = document.createElement('canvas'); hc.width = hc.height = 128; const hx = hc.getContext('2d'), hg = hx.createRadialGradient(64, 64, 0, 64, 64, 64); hg.addColorStop(0, 'rgba(255,214,170,0.55)'); hg.addColorStop(0.45, 'rgba(255,170,110,0.16)'); hg.addColorStop(1, 'rgba(0,0,0,0)'); hx.fillStyle = hg; hx.fillRect(0, 0, 128, 128);
+      L.halo = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(hc), transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 })); L.halo.scale.set(1.5, 2.3, 1); L.halo.renderOrder = -1; scene.add(L.halo); }
     if (renderer.shadowMap.enabled) { const fl = new THREE.Mesh(new THREE.PlaneGeometry(4, 4), new THREE.ShadowMaterial({ opacity: 0.28 })); fl.rotation.x = -Math.PI / 2; fl.receiveShadow = true; scene.add(fl); }
   }
   else if (FLAT) { scene.add(new THREE.HemisphereLight(0xffffff, 0x8a7a66, ST==='atlas'?1.6:1.2)); const k2 = new THREE.DirectionalLight(0xffffff, ST==='atlas'?1.4:2.4); k2.position.set(1.8, 3, 3); scene.add(k2); }
@@ -421,7 +437,7 @@ export function createBody(el, opt = {}) {
   }
   }
   // ---------- настоящая модель: грузим glTF, каждая группа мышц - одна сетка ----------
-  const boneMats = [];
+  const boneMats = [], UBASE = { value: new THREE.Color((SKINS[opt.skinId] || SKINS.atlas).bone) };
   let ready = Promise.resolve();
   if (REAL) ready = new Promise(res => {
     const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
@@ -433,13 +449,13 @@ export function createBody(el, opt = {}) {
         if (!o.isMesh) return;
         const m = o.name; o.castShadow = true; o.receiveShadow = false;
         const ST = !!o.geometry.attributes._edge, ws0 = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws0);
-        if (m === 'bone' || m === 'skin') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: m === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); if (ST) statue(o.material, null, false, ws0.x / (opt.scale || 1.06), 1); boneMats.push(o.material); return; }
+        if (m === 'bone' || m === 'skin') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: m === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); if (ST) statue(o.material, null, false, ws0.x / (opt.scale || 1.06), 1, { tint: 1 }); boneMats.push(o.material); return; }
         if (m === 'top') { o.material = new THREE.MeshPhysicalMaterial({ color: 0x24201d, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x6a5a4a), envMapIntensity: 0.5 }); return; }
         if (!MUSCLES.includes(m)) { o.material = mk(m === 'tract' ? 0xe9dfcf : 0xb8705f); if (m === 'tract') o.material.clearcoat = 0.1; return; }
         // сетки сжаты (KHR_mesh_quantization): у узла свой масштаб, рост задаём в метрах мира
         const ws = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
         const hw = !!o.geometry.attributes._grow;
-        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; if (ST) { mats[m].roughness = 0.5; mats[m].sheen = 0.15; mats[m].sheenColor.set(0xffffff); mats[m].clearcoat = 0.2; statue(mats[m], grow[m], hw, ws.x / (opt.scale || 1.06), 0.55); } else growify(mats[m], grow[m], hw); o.material = mats[m]; o.userData.m = m; meshes.push(o);
+        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; if (ST) { mats[m].roughness = 0.5; mats[m].sheen = 0.15; mats[m].sheenColor.set(0xffffff); mats[m].clearcoat = 0.2; S.br[m] = { value: 0 }; statue(mats[m], grow[m], hw, ws.x / (opt.scale || 1.06), 0.85, { base: UBASE, tint: 0.5, breath: S.br[m], line: 1, fib: 0.1, hasFib: !!o.geometry.attributes._fib }); } else growify(mats[m], grow[m], hw); o.material = mats[m]; o.userData.m = m; meshes.push(o);
         glows[m] = glowMat(); if (hw) { glows[m].defines = { HASW: 1 }; glows[m].needsUpdate = true; } glows[m].uniforms.grow = grow[m];
         const gl = new THREE.Mesh(o.geometry, glows[m]); gl.visible = false; gl.renderOrder = 2; o.add(gl); o.userData.glow = gl;
         // якорь подписи: центр и средняя нормаль правой половины (x > 0)
@@ -540,7 +556,7 @@ export function createBody(el, opt = {}) {
   };
   cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', () => { down = null; });
 
-  const S = { sel: null, flash: {}, glow: {}, raf: 0, vis: true, idle: 0, tc: {}, te: {}, pulse: {}, wave: {}, t0: performance.now(), growT: {}, skin: opt.skinId || 'atlas' };
+  const S = { br: {}, flex: 0, sel: null, flash: {}, glow: {}, raf: 0, vis: true, idle: 0, tc: {}, te: {}, pulse: {}, wave: {}, t0: performance.now(), growT: {}, skin: opt.skinId || 'atlas' };
   const clock = new THREE.Clock();
   function frame() {
     S.raf = requestAnimationFrame(frame);
@@ -555,8 +571,12 @@ export function createBody(el, opt = {}) {
     if (S.spinUntil && performance.now() > S.spinUntil) { S.spinUntil = 0; ctl.autoRotateSpeed = 0.8; ctl.autoRotate = opt.autoRotate !== false; }
     ctl.update();
     for (const m in grow) { const tg = (S.growT[m] || 0) * (grow[m].k || 1); grow[m].value += (tg - grow[m].value) * 0.06; }
+    // дыхание: медленный вдох-выдох (грудь и спина поднимаются, пресс чуть подтягивается); при новом уровне все мышцы на секунду напрягаются
+    if (S.loaded && S.br) { const bp = 0.5 - 0.5 * Math.cos(t * Math.PI * 2 * 0.21), fa = S.flex ? Math.min(1, (performance.now() - S.flex) / 1500) : 1; if (fa >= 1) S.flex = 0;
+      const fl = S.flex ? Math.sin(Math.PI * Math.min(1, fa * 1.25)) ** 0.6 : 0;
+      for (const m in S.br) S.br[m].value = ((BREATH[m] || 0) * bp + 0.0042 * fl * (BREATH[m] != null && BREATH[m] < 0 ? 0.5 : 1)) * (grow[m].k || 1); }
     // контровой свет всегда за спиной героя относительно камеры - силуэт, а не заливка
-    if (L.rim1) { const az = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z); L.rim1.position.set(-Math.sin(az + 0.8) * 3, 2.2, -Math.cos(az + 0.8) * 3); L.rim2.position.set(-Math.sin(az - 0.9) * 3, 1.4, -Math.cos(az - 0.9) * 3); L.key.position.set(Math.sin(az + 0.35) * 2.4, 4.2, Math.cos(az + 0.35) * 2.4); }
+    if (L.rim1) { const az = Math.atan2(cam.position.x - ctl.target.x, cam.position.z - ctl.target.z); L.rim1.position.set(-Math.sin(az + 0.8) * 3, 2.2, -Math.cos(az + 0.8) * 3); L.rim2.position.set(-Math.sin(az - 0.9) * 3, 1.4, -Math.cos(az - 0.9) * 3); L.key.position.set(Math.sin(az + 0.35) * 2.4, 4.2, Math.cos(az + 0.35) * 2.4); if (L.halo) L.halo.position.set(-Math.sin(az) * 0.45, 1.08, -Math.cos(az) * 0.45); }
     if (S.sparks && S.loaded && Math.random() < dt * 14) emit(1, S.sparks, 0.35, 0.6);
     stepParts(dt);
     if (aura.visible) { auraMat.uniforms.t.value = t; aura.lookAt(cam.position.x, aura.position.y, cam.position.z); }
@@ -643,12 +663,13 @@ export function createBody(el, opt = {}) {
       const col = { level: 0xffd27a, pr: 0xff7a4a, duel: 0xb89cff, skin: 0xfff1c8 }[kind] || 0xffd27a;
       emit(kind === 'level' ? 420 : 260, col, 1.3, 1.2);
       const now = performance.now(); for (const m in mats) S.flash[m] = now + Math.random() * 300;
-      S.punch = now; ctl.autoRotate = true; ctl.autoRotateSpeed = 9; S.spinUntil = now + 1600;
+      S.punch = now; S.flex = now; ctl.autoRotate = true; ctl.autoRotateSpeed = 9; S.spinUntil = now + 1600;
     },
     skin(id) {
       S.skin = id && SKINS[id] ? id : 'atlas'; const sk = SKINS[S.skin];
       for (const b of boneMats) { b.color.set(sk.bone); b.metalness = sk.metal; b.roughness = sk.rough; }
-      if (L.rim1) { L.rim1.color.set(sk.rim); L.rim2.color.set(sk.rim); L.rim1.intensity = sk.aura ? 2.6 : 2.2; }
+      UBASE.value.set(sk.bone);
+      if (L.rim1) { L.rim1.color.set(sk.rim); L.rim2.color.set(sk.rim); L.rim1.intensity = sk.aura ? 3.7 : 3.3; }
       aura.visible = !!sk.aura && !opt.noAura; if (sk.aura) { auraMat.uniforms.col.value.set(sk.aura); auraMat.uniforms.k.value = (sk.ak || 0.5) * 0.45; }
       S.sparks = sk.sparks || 0;
     },
