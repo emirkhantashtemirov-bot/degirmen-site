@@ -544,7 +544,7 @@ function makeHair(NL, SIDES) {
   const NT = 90, NP = 180, RH = new Float64Array(NT * NP);
   const bin = (x, y, z) => { const r = Math.hypot(x, y, z) || 1e-9; return Math.min(NT - 1, Math.acos(Math.max(-1, Math.min(1, y / r))) / Math.PI * NT | 0) * NP + Math.min(NP - 1, (Math.atan2(x, z) + Math.PI) / (2 * Math.PI) * NP | 0); };
   for (const v of hv) { const x = V[v * 3] - hc[0], y = V[v * 3 + 1] - hc[1], z = V[v * 3 + 2] - hc[2], b = bin(x, y, z); RH[b] = Math.max(RH[b], Math.hypot(x, y, z)); }
-  for (let it = 0; it < 6; it++) { const o = Float64Array.from(RH); for (let t = 0; t < NT; t++) for (let q = 0; q < NP; q++) { let m = RH[t * NP + q]; for (let a2 = -1; a2 <= 1; a2++) for (let b2 = -1; b2 <= 1; b2++) { const tt = Math.max(0, Math.min(NT - 1, t + a2)); m = Math.max(m, RH[tt * NP + (q + b2 + NP) % NP]); } o[t * NP + q] = it < 2 ? m : (RH[t * NP + q] || m); } RH.set(o); }
+  for (let it = 0; it < 6; it++) { const o = Float64Array.from(RH); for (let t = 0; t < NT; t++) for (let q = 0; q < NP; q++) { let m = RH[t * NP + q]; for (let a2 = -1; a2 <= 1; a2++) for (let b2 = -1; b2 <= 1; b2++) { const tt = Math.max(0, Math.min(NT - 1, t + a2)); m = Math.max(m, RH[tt * NP + (q + b2 + NP) % NP]); } o[t * NP + q] = RH[t * NP + q] || m; } RH.set(o); }
   const rHead = (x, y, z) => RH[bin(x, y, z)];
   // «оболочка» тела под головой: радиус от оси шеи по высоте (1 см) и углу (10°)
   const NY = 40, NA = 36, y0 = bb[1] - 0.25, RB = new Float64Array(NY * NA);
@@ -555,7 +555,7 @@ function makeHair(NL, SIDES) {
   let yS = bb[1] - 0.11; { const neck = rBody(bb[1] - 0.03, Math.PI / 2); for (let y = bb[1] - 0.04; y > y0; y -= 0.005) if (rBody(y, Math.PI / 2) > neck + 0.07) { yS = y; break; } }
   const yChin = bb[1], yBrow = bb[1] + Hh * +(process.env.HBROW || 0.7), neckR = rBody(bb[1] - 0.03, Math.PI / 2);
   // линия роста волос: спереди высоко (лоб), у ушей выше уха, сзади низко (затылок)
-  const hairline = ph => { const a2 = Math.abs(ph); return a2 < 1.0 ? bb[1] + Hh * (0.8 - 0.08 * ss(0.5, 1.0, a2)) : bb[1] + Hh * (0.72 - 0.36 * ss(1.2, 2.6, a2)); };
+  const hairline = ph => { const a2 = Math.abs(ph); return a2 < 1.0 ? bb[1] + Hh * (+(process.env.HLF || 0.68) - 0.03 * ss(0.5, 1.0, a2)) : bb[1] + Hh * (0.72 - 0.36 * ss(1.2, 2.6, a2)); };
   const crown = [hc[0], bb[4], hc[2] - (bb[5] - bb[2]) * 0.12];
   const P = [], N = [], I = [];
   const collide = p => { const dx = p[0] - hc[0], dy = p[1] - hc[1], dz = p[2] - hc[2], r = Math.hypot(dx, dy, dz);
@@ -577,16 +577,16 @@ function makeHair(NL, SIDES) {
     const dx = Math.sin(ph) * Math.sqrt(1 - u * u), dy = u, dz = Math.cos(ph) * Math.sqrt(1 - u * u); if (dy < -0.2) continue;
     const r0 = rHead(dx, dy, dz); if (!r0) continue; const root = [hc[0] + dx * r0, hc[1] + dy * r0, hc[2] + dz * r0]; if (root[1] < hairline(ph)) continue;
     const front = Math.abs(ph) < 1.0, temple = !front && Math.abs(ph) < 1.5, upper = ss(0.25, 0.9, dy);
-    const layer = rnd(); const off = (front ? 0.006 : 0.012) + 0.016 * layer + 0.012 * upper;   // объём: верхние слои дальше от головы
+    const layer = rnd(), t0 = (front ? 0.0032 : 0.0042) + rnd() * 0.0016; const off = t0 + 0.0012 + layer * (front ? 0.003 : 0.0065) * (0.6 + 0.4 * upper);   // прядь лежит на голове, слои плотно
     let yEnd = front ? yBrow - 0.004 - (yBrow - yChin - Hh * 0.18) * ss(0.25, 1.0, Math.abs(ph)) + rnd() * 0.01 : temple ? yChin + Hh * 0.12 - rnd() * 0.05 : Math.max(yS + 0.018, yS + 0.02 + (yChin - yS) * upper * 0.7 * rnd() - rnd() * 0.01);
     // направление: от макушки по поверхности, дальше вниз под тяжестью
     let d = [root[0] - crown[0], Math.min(0, root[1] - crown[1]) - 0.035, root[2] - crown[2]]; { const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl); }
-    if (front) { const sx = Math.sign(dx || 1) * (0.35 + 0.4 * ss(0, 0.6, Math.abs(ph))); d = [d[0] + sx, d[1], d[2]]; const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl); }
+    if (front) { const sx = Math.sign(dx || 1) * (+(process.env.HSX || 0.08) + 0.3 * ss(0, 0.6, Math.abs(ph))); d = [d[0] + sx, d[1], d[2]]; const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl); }
     const p = [root[0], root[1], root[2], off]; collide(p); const pts = [[p[0], p[1], p[2]]], step = 0.0085, side = rnd() * 2 - 1, ph0 = rnd() * 6.28;
-    for (let i = 0; i < 90; i++) { const g = front ? 0.16 : 0.24; d = [d[0] * (1 - g), d[1] * (1 - g) - g, d[2] * (1 - g)]; const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl);
+    for (let i = 0; i < 90; i++) { const g = front ? +(process.env.HGF || 0.3) : 0.24; d = [d[0] * (1 - g), d[1] * (1 - g) - g, d[2] * (1 - g)]; const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl);
       const prev = [p[0], p[1], p[2]]; p[0] += d[0] * step; p[1] += d[1] * step; p[2] += d[2] * step; p[3] = off * (1 + 0.6 * ss(yChin, yS, p[1])); if (collide(p)) { p[0] = prev[0]; p[1] = prev[1]; p[2] = prev[2]; break; }
       // лицо ниже бровей открыто: прядь, попавшую туда, отводим в сторону (поворот вокруг вертикали головы)
-      { const ax = p[0] - hc[0], az = p[2] - hc[2], an = Math.atan2(ax, az), FA = +(process.env.HFACEA || 0.95); if (p[1] < yBrow - 0.004 && Math.abs(an) < FA) { const r = Math.hypot(ax, az), na = Math.sign(an || side) * FA; p[0] = hc[0] + Math.sin(na) * r; p[2] = hc[2] + Math.cos(na) * r; } }
+      { const ax = p[0] - hc[0], az = p[2] - hc[2], an = Math.atan2(ax, az), FA = +(process.env.HFACEA || 0.95); if (p[1] < yBrow - 0.004 && Math.abs(an) < FA) { if (front) break; const r = Math.hypot(ax, az), na = Math.sign(an || side) * FA; p[0] = hc[0] + Math.sin(na) * r; p[2] = hc[2] + Math.cos(na) * r; } }
       // волна wolf cut
       const wv = 0.0009 * Math.sin(i * 0.32 + ph0) * ss(0, 14, i); p[0] += Math.cos(ph) * wv * side; p[2] -= Math.sin(ph) * wv * side;
       d = [p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]]; { const l2 = Math.hypot(...d) || 1; d = d.map(x => x / l2); } if (p[4]) { d = [d[0] * 0.15, -1, d[2] * 0.15]; const l3 = Math.hypot(...d); d = d.map(x => x / l3); p[4] = 0; }
@@ -597,15 +597,15 @@ function makeHair(NL, SIDES) {
     // концы: подкрутка наружу (рваные края)
     const n = pts.length, fl = (front ? 0.0015 : 0.006) * (0.5 + rnd());
     for (let i = Math.floor(n * 0.6); i < n; i++) { const t = (i - n * 0.6) / (n * 0.4), q = pts[i]; let o = [q[0] - hc[0], 0, q[2] - hc[2]]; const ol = Math.hypot(...o) || 1; q[0] += o[0] / ol * fl * t * t; q[2] += o[2] / ol * fl * t * t; }
-    const w0 = (front ? 0.022 : 0.042) + rnd() * (front ? 0.012 : 0.018); tube(pts, w0, 0.009 + rnd() * 0.004, fl); made++; }
+    const w0 = (front ? 0.016 : 0.022) + rnd() * (front ? 0.008 : 0.012); tube(pts, w0, t0, fl); made++; }
   // шапочка под прядями
-  { const base = P.length / 3, map = new Map(); const id = v => { if (!map.has(v)) { map.set(v, P.length / 3); for (let k = 0; k < 3; k++) P.push(V[v * 3 + k] + (V[v * 3 + k] - hc[k]) * 0.035); const nn = [V[v * 3] - hc[0], V[v * 3 + 1] - hc[1], V[v * 3 + 2] - hc[2]], l2 = Math.hypot(...nn); N.push(nn[0] / l2, nn[1] / l2, nn[2] / l2); } return map.get(v); };
-    const inCap = v => V[v * 3 + 1] > hairline(Math.atan2(V[v * 3] - hc[0], V[v * 3 + 2] - hc[2])) + 0.006;
+  { const base = P.length / 3, map = new Map(); const id = v => { if (!map.has(v)) { map.set(v, P.length / 3); for (let k = 0; k < 3; k++) P.push(V[v * 3 + k] + (V[v * 3 + k] - hc[k]) * 0.012); const nn = [V[v * 3] - hc[0], V[v * 3 + 1] - hc[1], V[v * 3 + 2] - hc[2]], l2 = Math.hypot(...nn); N.push(nn[0] / l2, nn[1] / l2, nn[2] / l2); } return map.get(v); };
+    const inCap = v => V[v * 3 + 1] > hairline(Math.atan2(V[v * 3] - hc[0], V[v * 3 + 2] - hc[2])) - 0.004;
     for (const f of F) { if (!f.every(v => head.has(v) && inCap(v))) continue; for (let t = 1; t + 1 < f.length; t++) I.push(id(f[0]), id(f[t]), id(f[t + 1])); } }
   console.log('hair locks', made, 'tris', I.length / 3, 'shoulders y', yS.toFixed(3));
   return { P, N, I };
 }
-const HAIR = SEX == 'female' && process.env.HAIR != '0' ? [makeHair(+(process.env.HAIRN || 170), 8), makeHair(+(process.env.HAIRN_LO || 100), 5)] : null;
+const HAIR = SEX == 'female' && process.env.HAIR != '0' ? [makeHair(+(process.env.HAIRN || 300), 6), makeHair(+(process.env.HAIRN_LO || 150), 4)] : null;
 async function writeGLB(OUTF, RATIO) {
 const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene('hero'); let tot = 0; const rep = {};
 const byG = {}; for (const l of Object.keys(parts)) (byG[GRP(l)] = byG[GRP(l)] || []).push(l);
