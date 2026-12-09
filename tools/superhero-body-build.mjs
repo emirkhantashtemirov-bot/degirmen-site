@@ -208,14 +208,28 @@ if (process.env.HEADP == '2') {
   smoothSet(core, +(process.env.HEADIT || 40), 0.5, 0);
   smoothSet(grow(head, 3), 8);
 }
-const nip = new Set([...(J.groups.nipple || []), ...(J.groups.nippleTip || [])]); smoothSet(grow(nip, SEX == 'female' ? 7 : 3), SEX == 'female' ? 70 : 20, 0.5, 0);
+const nip = new Set([...(J.groups.nipple || []), ...(J.groups.nippleTip || [])]);
+// разметка «сосок» в исходных файлах бывает смещена - добавляем настоящий кончик: самую выступающую вперёд точку каждой груди и всё в радиусе NIPD
+{ const NIPD = +(process.env.NIPD || (SEX == 'female' ? 0.026 : 0.018)); let H0 = 0; for (let i = 1; i < V.length; i += 3) H0 = Math.max(H0, V[i]);
+  for (const sg of [1, -1]) { let bz = -1e9, bi = -1; for (let i = 0; i < NV; i++) { const x = V[i * 3] * sg, y = V[i * 3 + 1] / H0, z = V[i * 3 + 2]; if (x > 0.02 && x < 0.17 && y > 0.6 && y < 0.78 && z > bz && !/^(upperarm|lowerarm|hand|finger)/.test(JM.bone[i] || '')) { bz = z; bi = i; } }
+    if (bi < 0) continue; for (let i = 0; i < NV; i++) if (Math.hypot(V[i * 3] - V[bi * 3], V[i * 3 + 1] - V[bi * 3 + 1], V[i * 3 + 2] - V[bi * 3 + 2]) < NIPD) nip.add(i); } } // соски убираем: зона соска и ареолы натягивается гладким выпуклым куполом (мембрана с давлением по нормали) - грудь круглая, без кончика и без провала
+{ const NR = [...grow(nip, +(process.env.NIPR || 4))].filter(v => N1[v].length), inR = new Set(NR), ring = new Map(); let fr = NR.filter(v => N1[v].some(u => !inR.has(u))); fr.forEach(v => ring.set(v, 0));
+  for (let d = 1; fr.length; d++) { const nx = []; for (const v of fr) for (const u of N1[v]) if (inR.has(u) && !ring.has(u)) { ring.set(u, d); nx.push(u); } fr = nx; }
+  const NN = new Float64Array(NV * 3); for (const f of F) for (let i = 0; i < f.length; i++) { const a2 = f[i], b2 = f[(i + 1) % f.length], c2 = f[(i + 2) % f.length]; const ux = V[b2 * 3] - V[a2 * 3], uy = V[b2 * 3 + 1] - V[a2 * 3 + 1], uz = V[b2 * 3 + 2] - V[a2 * 3 + 2], wx = V[c2 * 3] - V[a2 * 3], wy = V[c2 * 3 + 1] - V[a2 * 3 + 1], wz = V[c2 * 3 + 2] - V[a2 * 3 + 2]; NN[a2 * 3] += uy * wz - uz * wy; NN[a2 * 3 + 1] += uz * wx - ux * wz; NN[a2 * 3 + 2] += ux * wy - uy * wx; }
+  // нормаль сглаживаем по зоне, чтобы давление шло ровно «из груди», а не от бывшего соска
+  for (let it = 0; it < 30; it++) { const o = Float64Array.from(NN); for (const v of NR) for (const u of N1[v]) for (let k = 0; k < 3; k++) o[v * 3 + k] += NN[u * 3 + k] / N1[v].length; NN.set(o); }
+  const EL = new Map(); for (const v of NR) { let e = 0; for (const u of N1[v]) e += (V[u * 3] - V[v * 3]) ** 2 + (V[u * 3 + 1] - V[v * 3 + 1]) ** 2 + (V[u * 3 + 2] - V[v * 3 + 2]) ** 2; EL.set(v, e / N1[v].length); }
+  const NRR = +(process.env.NIPRAD || (SEX == 'female' ? 0.06 : 0.12));
+  for (let it = 0; it < +(process.env.NIPIT || 1500); it++) { const T = new Map(); for (const v of NR) { const d = ring.get(v) || 0; if (d < 1) continue; const w = 0.6 * Math.min(1, d / 2), L = N1[v]; const l = Math.hypot(NN[v * 3], NN[v * 3 + 1], NN[v * 3 + 2]) || 1, pr = EL.get(v) / (2 * NRR); const t = [0, 0, 0];
+      for (let k = 0; k < 3; k++) { let m = 0; for (const u of L) m += V[u * 3 + k]; t[k] = V[v * 3 + k] + w * (m / L.length - V[v * 3 + k] + pr * NN[v * 3 + k] / l); } T.set(v, t); }
+    for (const [v, t] of T) { V[v * 3] = t[0]; V[v * 3 + 1] = t[1]; V[v * 3 + 2] = t[2]; } } }
 // пах под тканью делаем гладким (как у статуи в шортах)
 { let H0 = 0; for (let i = 1; i < V.length; i += 3) H0 = Math.max(H0, V[i]); const G = new Set(); for (let i = 0; i < NV; i++) { const x = V[i * 3], y = V[i * 3 + 1] / H0, z = V[i * 3 + 2]; if (Math.abs(x) < 0.085 && y > 0.43 && y < 0.53 && z > -0.02) G.add(i); } smoothSet(G, 50, 0.5, 0); smoothSet(grow(G, 3), 8); }
 // грудь у женской модели - мягкая гладкая форма под спортивной тканью
 const BR = new Set(); if (SEX == 'female') { J.bone.forEach((b, i) => { if (/^breast/.test(b)) BR.add(i); });
   // грудь: сглаженную копию области смешиваем с исходной по плавному весу (без складки на краю)
   const RR = +(process.env.BRR || 6), R = [...grow(BR, RR)], ring = new Map(); { let fr = [...BR]; fr.forEach(v => ring.set(v, 0)); for (let d = 1; d <= RR; d++) { const nx = []; for (const v of fr) for (const u of N1[v]) if (!ring.has(u)) { ring.set(u, d); nx.push(u); } fr = nx; } }
-  const V0 = Float64Array.from(V); smoothSet(new Set(R), +(process.env.BRIT || 3000), 0.5, 0); const VS = Float64Array.from(V); V.set(V0);
+  const V0 = Float64Array.from(V); smoothSet(new Set(R), +(process.env.BRIT || 300), 0.5, -0.53); const VS = Float64Array.from(V); V.set(V0);
   if (process.env.DBG2) console.log('R', R.length, 'z0', V0[8456 * 3 + 2].toFixed(3), 'zs', VS[8456 * 3 + 2].toFixed(3), 'nb', N1[8456].length, 'inR', R.includes(8456));
   for (const v of R) { const d = ring.get(v) || 0, t = Math.min(1, d / RR), w = (1 - t * t * (3 - 2 * t)) * +(process.env.BRF || 0.92); for (let k = 0; k < 3; k++) V[v * 3 + k] = V0[v * 3 + k] + (VS[v * 3 + k] - V0[v * 3 + k]) * w; } }
 const BRG = grow(BR, SEX == 'female' ? 16 : 0);
@@ -328,7 +342,7 @@ const ramp = d => Math.max(0, Math.min(1, 0.5 + d / 0.03));
 let wristY = 0, wn = 0; for (let i = 0; i < NV; i++) if (/^wrist/.test(JM.bone[i] || '')) { wristY += V[i * 3 + 1]; wn++; } wristY = wristY / Math.max(1, wn) + 0.03;
 for (let i = 0; i < NV; i++) { const b = JM.bone[i] || '', y = V[i * 3 + 1];
   if (HEADB.test(b) || HANDB.test(b) || FOOTB.test(b)) continue;
-  if (SEX == 'male') { if (!ARMC.test(b)) CL[i] = Math.min(ramp(Hb * +(process.env.SH_TOP || 0.575) - y), ramp(y - Hb * +(process.env.SH_BOT || 0.40))); }
+  if (SEX == 'male') { if (process.env.MSHORTS == '1' && !ARMC.test(b)) CL[i] = Math.min(ramp(Hb * +(process.env.SH_TOP || 0.575) - y), ramp(y - Hb * +(process.env.SH_BOT || 0.40))); }
   else CL[i] = ARMC.test(b) ? Math.min(ramp(Hb * 0.815 - y), ramp(y - wristY)) : Math.min(ramp(Hb * 0.815 - y), ramp(y - Hb * 0.055)); }
 // настоящий объём «атлет-герой»: каждая мышца выпирает наружу по нормали - максимум в середине (дальше всего от края),
 // величина зависит от размера мышцы и её вида (дельты, бицепс, икры - круглее, широчайшие и косые - площе).
@@ -404,6 +418,8 @@ VAR.forEach((A, k) => {
   const Dl = new Float64Array(V.length);
   for (let i = 0; i < NV; i++) { const hd = head.has(i) ? 0 : 1, br = BRG.has(i) && SEX == 'female' ? 0.35 : 1;
     for (let c = 0; c < 3; c++) Dl[i * 3 + c] = ((A[i * 3 + c] - VB0[i * 3 + c]) * br + (k == 0 ? 0.85 : -0.35) * GDV[i * 3 + c] + (k == 0 ? -0.65 : 0.12) * BLG[i * 3 + c]) * hd; }
+  // у полного/худого тела соски не должны возвращаться: сдвиг морфа в зоне груди сглаживаем
+  { const NZ = [...grow(nip, SEX == 'female' ? 12 : 6)].filter(v => N1[v].length); for (let it = 0; it < 120; it++) { const o = Float64Array.from(Dl); for (const v of NZ) for (let c = 0; c < 3; c++) { let m = 0; for (const u of N1[v]) m += Dl[u * 3 + c]; o[v * 3 + c] = m / N1[v].length; } Dl.set(o); } }
   const VV = new Float64Array(V.length); for (let i = 0; i < V.length; i++) VV[i] = V[i] + Dl[i]; const NV2 = normalsOf(VV);
   for (let i = 0; i < NV; i++) for (let c = 0; c < 3; c++) { MD[i * 12 + k * 3 + c] = Dl[i * 3 + c] * SC; MD[i * 12 + 6 + k * 3 + c] = head.has(i) ? 0 : NV2[i * 3 + c] - N[i * 3 + c]; }
 });
