@@ -232,6 +232,19 @@ const BR = new Set(); if (SEX == 'female') { J.bone.forEach((b, i) => { if (/^br
   const V0 = Float64Array.from(V); smoothSet(new Set(R), +(process.env.BRIT || 300), 0.5, -0.53); const VS = Float64Array.from(V); V.set(V0);
   if (process.env.DBG2) console.log('R', R.length, 'z0', V0[8456 * 3 + 2].toFixed(3), 'zs', VS[8456 * 3 + 2].toFixed(3), 'nb', N1[8456].length, 'inR', R.includes(8456));
   for (const v of R) { const d = ring.get(v) || 0, t = Math.min(1, d / RR), w = (1 - t * t * (3 - 2 * t)) * +(process.env.BRF || 0.92); for (let k = 0; k < 3; k++) V[v * 3 + k] = V0[v * 3 + k] + (VS[v * 3 + k] - V0[v * 3 + k]) * w; } }
+// грудь у женщины: своя форма примерно 3-го размера - круглая, приподнятая, чуть развёрнута наружу. Для каждой груди - эллипсоид,
+// тело вокруг него «надувается» до его поверхности по лучам из центра с плавным сращением (smooth max), сосков нет.
+if (SEX == 'female' && process.env.BSHAPE != '0') { let H0 = 0; for (let i = 1; i < V.length; i += 3) H0 = Math.max(H0, V[i]); const sc = H0 / 1.599, E = k => +process.env[k];
+  const C0 = [(E('BCX') || 0.086) * sc, (E('BCY') || 1.168) * sc, (E('BCZ') || 0.078) * sc], R = [(E('BRX') || 0.062) * sc, (E('BRY') || 0.064) * sc, (E('BRZ') || 0.084) * sc], TL = E('BTILT') || 0.22, K = (E('BK') || 0.024) * sc;
+  const smax = (a, b) => { const h = Math.max(0, Math.min(1, 0.5 + 0.5 * (a - b) / K)); return a * h + b * (1 - h) + K * h * (1 - h); }, moved = new Set();
+  for (const sg of [1, -1]) { const c = [C0[0] * sg, C0[1], C0[2]], ct = Math.cos(TL * sg), st = Math.sin(TL * sg);
+    for (let i = 0; i < NV; i++) { if (/^(upperarm|lowerarm|hand|finger|clavicle|shoulder|neck|head)/.test(JM.bone[i] || '') || !N1[i].length) continue;
+      const d = [V[i * 3] - c[0], V[i * 3 + 1] - c[1], V[i * 3 + 2] - c[2]], rb = Math.hypot(...d); if (rb < 1e-5 || d[2] < -0.02 * sc || d[0] * sg < -0.06 * sc) continue;
+      // направление в системе груди (повёрнута наружу вокруг вертикали)
+      const lx = d[0] * ct - d[2] * st, lz = d[0] * st + d[2] * ct, ly = d[1], u = [lx / rb, ly / rb, lz / rb], re = 1 / Math.hypot(u[0] / R[0], u[1] / R[1], u[2] / R[2]);
+      if (rb > re + 3 * K) continue; const rn = smax(rb, re); if (rn - rb < 1e-6) continue; const k = rn / rb; for (let q = 0; q < 3; q++) V[i * 3 + q] = c[q] + d[q] * k; moved.add(i); } }
+  smoothSet(grow(moved, 2), +(process.env.BSM2 || 12), 0.5, -0.53); for (const v of moved) BR.add(v);
+  if (process.env.DBG) console.log('breast shaped', moved.size); }
 const BRG = grow(BR, SEX == 'female' ? 16 : 0);
 
 smoothSet(new Set([...(J.groups.fingernails || []), ...(J.groups.toenails || [])]), 4);
