@@ -89,7 +89,7 @@ for (let i = 0; i < NV; i++) {
   if (HEADB.test(b) || HANDB.test(b) || FOOTB.test(b) || i * 3 >= MV.length) { lab[i] = 'skin'; continue; }
   const x = MV[i * 3], y = MV[i * 3 + 1], z = MV[i * 3 + 2]; let best = 0.07, bp = -1;
   // фора глубоким мышцам только там, где их принято показывать: ромбовидные - между лопатками, разгибатели - вдоль позвоночника на пояснице
-  const yh = y / hM, ax = Math.abs(x), back = z < 0.0, bR = back && ax < 0.085 && yh > 0.7 && yh < 0.8 ? 1 : 0, bE = back && ax < 0.075 && yh > 0.52 && yh < 0.66 ? 1 : 0, bA = !back && ax < 0.075 && yh > 0.53 && yh < 0.73 ? 1 : 0;
+  const yh = y / hM, ax = Math.abs(x), back = z < 0.0, ss = (a, b, v) => { const t = Math.max(0, Math.min(1, (v - a) / (b - a))); return t * t * (3 - 2 * t); }, bR = back ? (1 - ss(0.05, 0.09, ax)) * ss(0.69, 0.72, yh) * (1 - ss(0.78, 0.81, yh)) : 0, bE = back ? (1 - ss(0.025 + 0.02 * ss(0.62, 0.52, yh), 0.07, ax)) * ss(0.5, 0.55, yh) * (1 - ss(0.62, 0.68, yh)) : 0, bA = !back && ax < 0.075 && yh > 0.53 && yh < 0.73 ? 1 : 0;
   const cx = Math.floor(x / cell), cy = Math.floor(y / cell), cz = Math.floor(z / cell);
   for (let a = -4; a <= 4; a++) for (let c = -4; c <= 4; c++) for (let d = -4; d <= 4; d++) { const L = grid.get(`${cx + a},${cy + c},${cz + d}`); if (!L) continue;
     for (let j = 0; j < L.length; j += 4) { const e = Math.hypot(L[j] - x, L[j + 1] - y, L[j + 2] - z) - PARTS[L[j + 3]].bonus * (PARTS[L[j + 3]].p == 'rhomboid' ? bR : PARTS[L[j + 3]].p == 'erector' ? bE : PARTS[L[j + 3]].p == 'rectus' ? bA * 0.03 / (PARTS[L[j + 3]].bonus || 0.03) : 0) * +(process.env.BON || 1); if (e < best) { best = e; bp = L[j + 3]; } } }
