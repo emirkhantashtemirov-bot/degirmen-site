@@ -13,7 +13,12 @@ TS = importlib.import_module(base + '.services.targetservice').TargetService
 
 PRESETS = {
     'male': dict(gender=1.0, age=0.5, muscle=1.0, weight=0.36, height=0.55, proportions=1.0, cupsize=0.5, firmness=0.5),
-    'female': dict(gender=0.0, age=0.5, muscle=0.78, weight=0.4, height=0.5, proportions=1.0, cupsize=0.3, firmness=0.8),
+    'female': dict(gender=0.0, age=0.5, muscle=0.78, weight=0.4, height=0.5, proportions=1.0, cupsize=0.0, firmness=0.35),
+    # телосложение: полнее и худее (для плавной смены фигуры по % жира и весу)
+    'male_fat': dict(gender=1.0, age=0.5, muscle=0.7, weight=0.95, height=0.55, proportions=1.0, cupsize=0.5, firmness=0.5),
+    'male_slim': dict(gender=1.0, age=0.5, muscle=0.55, weight=0.08, height=0.55, proportions=1.0, cupsize=0.5, firmness=0.5),
+    'female_fat': dict(gender=0.0, age=0.5, muscle=0.55, weight=0.95, height=0.5, proportions=1.0, cupsize=0.0, firmness=0.35),
+    'female_slim': dict(gender=0.0, age=0.5, muscle=0.45, weight=0.08, height=0.5, proportions=1.0, cupsize=0.0, firmness=0.35),
 }
 for key, P in PRESETS.items():
     for o in list(bpy.data.objects): bpy.data.objects.remove(o, do_unlink=True)
@@ -59,10 +64,13 @@ for key, P in PRESETS.items():
         wl = sum(g.weight for g in v.groups if names.get(g.group, '').startswith(ARMB) and names.get(g.group, '').endswith('.L'))
         wr = sum(g.weight for g in v.groups if names.get(g.group, '').startswith(ARMB) and names.get(g.group, '').endswith('.R'))
         armw.append([round(wl, 3), round(wr, 3)])
-    json.dump({'groups': groups, 'piv': piv, 'armw': armw, 'bone': [bonew[i] for i in range(len(me.vertices))]}, open(os.path.join(out, f'mh_{key}_groups.json'), 'w'))
+    if '_' not in key: json.dump({'groups': groups, 'piv': piv, 'armw': armw, 'bone': [bonew[i] for i in range(len(me.vertices))]}, open(os.path.join(out, f'mh_{key}_groups.json'), 'w'))
     print('EXPORT', key, len(me.vertices), 'xmax %.3f' % max(v.co.x for v in me.vertices), 'zmax %.3f' % max(v.co.z for v in me.vertices))
     ev.to_mesh_clear()
 print('DONE')
+
+
+
 
 
 

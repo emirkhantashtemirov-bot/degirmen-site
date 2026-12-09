@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=14';
+import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=15';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 // грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
@@ -684,7 +684,7 @@ function mountBody() {
     // настоящая анатомическая модель; если не загрузилась (старый телефон, нет сети) - своё тело в стиле атласа
     const old = LS.get('lite3d', 0);
     S.body3d = old ? createBody(el, { ...common, style: 'atlas', skin: 0xd9d0c1, ol: 0x0e0d0c })
-      : createBody(el, { ...common, model: heroModel(), skinId: P().skin || 'atlas',
+      : createBody(el, { ...common, model: heroModel(), skinId: P().skin || 'atlas', shape: heroShape(), onSlow: () => LS.set('heroLo', 1),
         onError: () => { LS.set('lite3d', 1); if (S.tab == 'hero') { S.body3d?.dispose(); S.body3d = null; mountBody(); } } });
     S.seenIntro = true;
     S.body3d.paint(paintMap());
@@ -694,14 +694,16 @@ function mountBody() {
 }
 // форма тела героя: уровни мышц и примерный процент жира
 // 3D-герой: мужская или женская модель по полу из анкеты
-const heroModel = () => P().sex == 'f' ? 'model/hero-f.glb' : 'model/hero-m.glb';
+// слабый телефон (мало памяти или ядер, либо уже тормозило) - лёгкая версия модели
+const heroLo = () => !!LS.get('heroLo') || (navigator.deviceMemory && navigator.deviceMemory < 4) || (navigator.hardwareConcurrency || 8) < 6;
+const heroModel = () => `model/hero-${P().sex == 'f' ? 'f' : 'm'}${heroLo() ? '-lo' : ''}.glb`;
 function bodyFat() {
   const d = P(), h = +d.height || 0, wst = [...S.body].reverse().find(b => +b.waist > 0)?.waist, f = d.sex == 'f';
   if (h && wst) return Math.max(5, Math.min(45, (f ? 76 : 64) - 20 * h / +wst));       // RFM: рост и талия
   const age = d.by ? new Date().getFullYear() - d.by : 25, bmi = h ? bw() / Math.pow(h / 100, 2) : 23;
   return Math.max(5, Math.min(45, 1.2 * bmi + 0.23 * age - (f ? 0 : 10.8) - 5.4));     // формула Дуренберга
 }
-function heroShape() { return { lv: levels(), bf: bodyFat() }; }
+function heroShape() { return { lv: levels(), bf: bodyFat(), f: P().sex == 'f', h: +P().height || 0 }; }
 // почему мышца восстанавливается так быстро или медленно
 function recWhy(m) {
   const sp = recSpeed()[m], nu = nutriSlow(), base = SMALL.has(m) ? 16 : 24, hl = halfLife(m), L = [];

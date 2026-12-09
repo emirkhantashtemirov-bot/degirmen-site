@@ -240,13 +240,17 @@ function glowMat() {
   return new THREE.ShaderMaterial({
     uniforms: { col: { value: new THREE.Color(1, 0.6, 0.2) }, k: { value: 0 }, t: { value: 0 }, wave: { value: 0 }, scan: { value: -1 }, grow: { value: 0 } },
     vertexShader: `uniform float grow; varying vec3 vN; varying vec3 vV; varying float vY;
+#include <common>
+#include <morphtarget_pars_vertex>
 #ifdef HASW
 attribute float _grow;
 #define GW _grow
 #else
 #define GW 1.0
 #endif
-void main(){ vec4 w = modelMatrix * vec4(position + normal*(0.004 + grow*GW), 1.0); vY = w.y; vec4 mv = viewMatrix * w; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+void main(){ vec3 transformed = vec3(position);
+#include <morphtarget_vertex>
+ vec4 w = modelMatrix * vec4(transformed + normal*(0.004 + grow*GW), 1.0); vY = w.y; vec4 mv = viewMatrix * w; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `uniform vec3 col; uniform float k; uniform float t; uniform float wave; uniform float scan; varying vec3 vN; varying vec3 vV; varying float vY;
       void main(){
         float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
@@ -263,6 +267,36 @@ void main(){ vec4 w = modelMatrix * vec4(position + normal*(0.004 + grow*GW), 1.
 
 // рост мышцы: униформа uGrow сдвигает поверхность наружу по нормали
 // hw: у сетки есть вес роста по вершинам (_grow) - у краёв мышцы рост гаснет, швов между группами нет
+// «Статуя»: мрамор (лёгкие прожилки), ткань шорт/костюма (_cloth) и тонкие линии по краям мышц (_edge, метры до края).
+// U - рост мышцы (или null), hw - есть вес роста по вершинам, sc - масштаб узла (для шума в метрах), mk - доля мрамора
+const NOISE = `float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.x*p.y*p.z*(p.x+p.y+p.z));}
+float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
+float fbm(vec3 p){return 0.55*vn(p)+0.3*vn(p*2.07)+0.15*vn(p*4.13);}`;
+function statue(mat, U, hw, sc, mk) {
+  const UM = { value: mk }, US = { value: sc || 1 }, UC = { value: 1 };
+  mat.userData.uMarble = UM; mat.userData.uCloth = UC;
+  mat.onBeforeCompile = sh => {
+    sh.uniforms.uGrow = U || { value: 0 }; sh.uniforms.uMarble = UM; sh.uniforms.uS = US; sh.uniforms.uCloth = UC;
+    sh.vertexShader = 'uniform float uGrow;\nuniform float uS;\nattribute float _edge;\nattribute float _cloth;\n' + (hw ? 'attribute float _grow;\n' : '') + 'varying float vE;\nvarying float vC;\nvarying vec3 vOP;\n'
+      + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normal * uGrow' + (hw ? ' * _grow' : '') + ';\nvE = _edge; vC = _cloth; vOP = position * uS;');
+    sh.fragmentShader = 'uniform float uMarble;\nuniform float uCloth;\nvarying float vE;\nvarying float vC;\nvarying vec3 vOP;\n' + NOISE + '\n'
+      + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
+  float nz = fbm(vOP * 9.0);
+  float vein = 1.0 - smoothstep(0.0, 0.05, abs(sin((vOP.x * 2.3 + vOP.y * 4.1 + vOP.z * 1.7) * 7.0 + nz * 7.0)));
+  diffuseColor.rgb *= mix(1.0, 0.9 + 0.1 * nz, uMarble);
+  diffuseColor.rgb = mix(diffuseColor.rgb, diffuseColor.rgb * 0.8, vein * uMarble * 0.45);
+  float cl = smoothstep(0.44, 0.56, vC) * uCloth;
+  float wv = 0.5 + 0.5 * sin(vOP.x * 1400.0) * sin(vOP.y * 1400.0 + vOP.z * 900.0);
+  vec3 fab = mix(diffuseColor.rgb, vec3(dot(diffuseColor.rgb, vec3(0.3, 0.55, 0.15))), 0.45) * (0.42 + 0.05 * wv);
+  diffuseColor.rgb = mix(diffuseColor.rgb, fab, cl);
+  float ln = 1.0 - smoothstep(0.0005, 0.0016, vE);
+  float fw = fwidth(vC), hem = fw > 0.0005 && uCloth > 0.5 ? 1.0 - smoothstep(fw * 0.6, fw * 1.8, abs(vC - 0.5)) : 0.0;
+  diffuseColor.rgb *= 1.0 - max(ln * (0.55 - 0.15 * cl), hem * 0.7);`)
+      .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.9, smoothstep(0.44, 0.56, vC) * uCloth);');
+  };
+  mat.customProgramCacheKey = () => 'statue' + (hw ? 'w' : '');
+  return mat;
+}
 function growify(mat, U, hw) {
   mat.onBeforeCompile = sh => { sh.uniforms.uGrow = U; sh.vertexShader = 'uniform float uGrow;\n' + (hw ? 'attribute float _grow;\n' : '') + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normal * uGrow' + (hw ? ' * _grow' : '') + ';'); };
   mat.customProgramCacheKey = () => 'grow' + (hw ? 'w' : '');
@@ -392,19 +426,20 @@ export function createBody(el, opt = {}) {
   if (REAL) ready = new Promise(res => {
     const ld = new GLTFLoader(); ld.setMeshoptDecoder(MeshoptDecoder);
     ld.load(opt.model, g => {
-      const sk = SKINS[S.skin] || SKINS.atlas, root = g.scene; root.scale.setScalar(opt.scale || 1.06); hero.add(root); hero.updateMatrixWorld(true);
+      const sk = SKINS[S.skin] || SKINS.atlas, root = g.scene; S.root = root; if (!S.hk && opt.shape && opt.shape.h) S.hk = Math.max(0.93, Math.min(1.07, opt.shape.h / (opt.shape.f ? 165 : 178))); root.scale.setScalar((opt.scale || 1.06) * (S.hk || 1)); hero.add(root); hero.updateMatrixWorld(true);
       const pts = [], tv = V(0, 0, 0), tn = V(0, 0, 0);
       const mk = col => new THREE.MeshPhysicalMaterial({ color: col, roughness: 0.55, metalness: 0, clearcoat: 0.3, clearcoatRoughness: 0.45, sheen: 0.4, sheenRoughness: 0.6, sheenColor: new THREE.Color(0xffd0c0), envMapIntensity: 0.55, side: THREE.DoubleSide });
       root.traverse(o => {
         if (!o.isMesh) return;
         const m = o.name; o.castShadow = true; o.receiveShadow = false;
-        if (m === 'bone' || m === 'skin') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: m === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); boneMats.push(o.material); return; }
+        const ST = !!o.geometry.attributes._edge, ws0 = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws0);
+        if (m === 'bone' || m === 'skin') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: m === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); if (ST) statue(o.material, null, false, ws0.x / (opt.scale || 1.06), 1); boneMats.push(o.material); return; }
         if (m === 'top') { o.material = new THREE.MeshPhysicalMaterial({ color: 0x24201d, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x6a5a4a), envMapIntensity: 0.5 }); return; }
         if (!MUSCLES.includes(m)) { o.material = mk(m === 'tract' ? 0xe9dfcf : 0xb8705f); if (m === 'tract') o.material.clearcoat = 0.1; return; }
         // сетки сжаты (KHR_mesh_quantization): у узла свой масштаб, рост задаём в метрах мира
         const ws = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
         const hw = !!o.geometry.attributes._grow;
-        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; growify(mats[m], grow[m], hw); o.material = mats[m]; o.userData.m = m; meshes.push(o);
+        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; if (ST) { mats[m].roughness = 0.5; mats[m].sheen = 0.15; mats[m].sheenColor.set(0xffffff); mats[m].clearcoat = 0.2; statue(mats[m], grow[m], hw, ws.x / (opt.scale || 1.06), 0.55); } else growify(mats[m], grow[m], hw); o.material = mats[m]; o.userData.m = m; meshes.push(o);
         glows[m] = glowMat(); if (hw) { glows[m].defines = { HASW: 1 }; glows[m].needsUpdate = true; } glows[m].uniforms.grow = grow[m];
         const gl = new THREE.Mesh(o.geometry, glows[m]); gl.visible = false; gl.renderOrder = 2; o.add(gl); o.userData.glow = gl;
         // якорь подписи: центр и средняя нормаль правой половины (x > 0)
@@ -526,7 +561,7 @@ export function createBody(el, opt = {}) {
     stepParts(dt);
     if (aura.visible) { auraMat.uniforms.t.value = t; aura.lookAt(cam.position.x, aura.position.y, cam.position.z); }
     // качество под телефон: если кадр дольше 30 мс - меньше пикселей и без теней
-    if (S.loaded && !S.tuned) { (S.ft = S.ft || []).push(dt); if (S.ft.length > 90) { S.tuned = true; const md = S.ft.sort((a, b) => a - b)[45]; if (md > 0.03) { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25)); if (L.key) L.key.castShadow = false; } } }
+    if (S.loaded && !S.tuned) { (S.ft = S.ft || []).push(dt); if (S.ft.length > 90) { S.tuned = true; const md = S.ft.sort((a, b) => a - b)[45]; if (md > 0.03) { renderer.setPixelRatio(Math.min(devicePixelRatio || 1, 1.25)); if (L.key) L.key.castShadow = false; opt.onSlow && opt.onSlow(md); } } }
     for (const m in mats) {
       // плавный переход цвета при смене режима
       if (S.tc[m]) { mats[m].color.lerp(S.tc[m], 0.09); mats[m].emissive.lerp(S.te[m], 0.09); }
@@ -590,6 +625,10 @@ export function createBody(el, opt = {}) {
     // рост тела: lv - уровни мышц, bf - процент жира (рельеф пресса)
     shape(o) {
       S.lastShape = o; if (!o) return;
+      // фигура: полнее/худее по проценту жира (у модели есть морфы fat и slim), рост - общий масштаб
+      if (o.bf != null && REAL) { const base = o.f ? 22 : 13, fat = Math.max(0, Math.min(1, (o.bf - base) / 16)), slim = Math.max(0, Math.min(1, (base - o.bf) / 7));
+        hero.traverse(x => { if (x.isMesh && x.morphTargetDictionary && x.morphTargetInfluences) { const D = x.morphTargetDictionary; if (D.fat != null) x.morphTargetInfluences[D.fat] = fat; if (D.slim != null) x.morphTargetInfluences[D.slim] = slim; } }); }
+      if (o.h && REAL) { S.hk = Math.max(0.93, Math.min(1.07, o.h / (o.f ? 165 : 178))); if (S.root) S.root.scale.setScalar((opt.scale || 1.06) * S.hk); }
       for (const m in grow) {
         const lv = (o.lv && o.lv[m]) || 1, big = ['chest', 'lats', 'quads', 'glutes', 'hams', 'delt_m', 'traps'].includes(m) ? 1 : 0.7;
         let g = Math.min(1, Math.max(0, (lv - 1) / 29)) * 0.0065 * big;
