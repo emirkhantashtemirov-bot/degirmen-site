@@ -1,7 +1,7 @@
 let S_PUSH;
 // Superhero - фитнес-РПГ. Главный модуль: данные, экраны, логика тренировок, питания и ИИ-тренера.
 import { createClient } from '@supabase/supabase-js';
-import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=16';
+import { createBody, MUSCLES as M3D, SKINS } from './body3d.js?v=17';
 import { prayerTimes, CITIES, PRAYER_NAMES } from './prayer.js?v=1';
 import { LANG, LANGS, t, MN_L, RANKS_L, METAL_L, MON_L, PN_L } from './i18n.js?v=1';
 // грудь - одна мышца: «верх груди» в модели остаётся только кусочком геометрии, в данных и списках его нет
@@ -696,7 +696,7 @@ function mountBody() {
 // 3D-герой: мужская или женская модель по полу из анкеты
 // слабый телефон (мало памяти или ядер, либо уже тормозило) - лёгкая версия модели
 const heroLo = () => !!LS.get('heroLo') || (navigator.deviceMemory && navigator.deviceMemory < 4) || (navigator.hardwareConcurrency || 8) < 6;
-const heroModel = () => `model/hero-${P().sex == 'f' ? 'f' : 'm'}${heroLo() ? '-lo' : ''}.glb?v=18`;
+const heroModel = () => `model/hero-${P().sex == 'f' ? 'f' : 'm'}${heroLo() ? '-lo' : ''}.glb?v=19`;
 function bodyFat() {
   const d = P(), h = +d.height || 0, wst = [...S.body].reverse().find(b => +b.waist > 0)?.waist, f = d.sex == 'f';
   if (h && wst) return Math.max(5, Math.min(45, (f ? 76 : 64) - 20 * h / +wst));       // RFM: рост и талия

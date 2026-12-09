@@ -1,6 +1,6 @@
 // Superhero - работа без интернета: оболочка приложения и библиотеки из кэша, данные Supabase - всегда из сети.
-const VER = 'sh-v31';
-const SHELL = ['./', 'index.html', 'app.js?v=28', 'body3d.js?v=16', 'data/exercises.json', 'data/foods.json', 'app.webmanifest', 'icon.svg'];
+const VER = 'sh-v32';
+const SHELL = ['./', 'index.html', 'app.js?v=29', 'body3d.js?v=17', 'data/exercises.json', 'data/foods.json', 'app.webmanifest', 'icon.svg'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VER).then(c => c.addAll(SHELL)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => { e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k.startsWith('sh-') && k != VER).map(k => caches.delete(k)))).then(() => self.clients.claim())); });
 self.addEventListener('fetch', e => {

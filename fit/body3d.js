@@ -238,8 +238,8 @@ function fiberMap() {
 // свечение по краю (френель) - для высоких уровней и выбора
 function glowMat() {
   return new THREE.ShaderMaterial({
-    uniforms: { col: { value: new THREE.Color(1, 0.6, 0.2) }, k: { value: 0 }, t: { value: 0 }, wave: { value: 0 }, scan: { value: -1 }, grow: { value: 0 } },
-    vertexShader: `uniform float grow; varying vec3 vN; varying vec3 vV; varying float vY;
+    uniforms: { col: { value: new THREE.Color(1, 0.6, 0.2) }, k: { value: 0 }, t: { value: 0 }, wave: { value: 0 }, scan: { value: -1 }, grow: { value: 0 }, off: { value: 0.004 } },
+    vertexShader: `uniform float grow; uniform float off; varying vec3 vN; varying vec3 vV; varying float vY;
 #include <common>
 #include <morphtarget_pars_vertex>
 #ifdef HASW
@@ -250,7 +250,7 @@ attribute float _grow;
 #endif
 void main(){ vec3 transformed = vec3(position);
 #include <morphtarget_vertex>
- vec4 w = modelMatrix * vec4(transformed + normal*(0.004 + grow*GW), 1.0); vY = w.y; vec4 mv = viewMatrix * w; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
+ vec4 w = modelMatrix * vec4(transformed + normal*(off + grow*GW), 1.0); vY = w.y; vec4 mv = viewMatrix * w; vN = normalize(normalMatrix*normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix*mv; }`,
     fragmentShader: `uniform vec3 col; uniform float k; uniform float t; uniform float wave; uniform float scan; varying vec3 vN; varying vec3 vV; varying float vY;
       void main(){
         float f = pow(1.0 - abs(dot(normalize(vN), normalize(vV))), 2.2);
@@ -273,14 +273,14 @@ const NOISE = `float h3(vec3 p){p=fract(p*0.3183099+0.1);p*=17.0;return fract(p.
 float vn(vec3 x){vec3 i=floor(x),f=fract(x);f=f*f*(3.0-2.0*f);return mix(mix(mix(h3(i),h3(i+vec3(1,0,0)),f.x),mix(h3(i+vec3(0,1,0)),h3(i+vec3(1,1,0)),f.x),f.y),mix(mix(h3(i+vec3(0,0,1)),h3(i+vec3(1,0,1)),f.x),mix(h3(i+vec3(0,1,1)),h3(i+vec3(1,1,1)),f.x),f.y),f.z);}
 float fbm(vec3 p){return 0.55*vn(p)+0.3*vn(p*2.07)+0.15*vn(p*4.13);}`;
 function statue(mat, U, hw, sc, mk, o = {}) {
-  const UM = { value: mk }, US = { value: sc || 1 }, UC = { value: 1 }, UB = o.base || { value: new THREE.Color(0xefe6d6) }, UT = { value: o.tint ?? 0 }, UR = o.breath || { value: 0 }, UL = { value: o.line ?? 0 }, UF = { value: o.fib ?? 0 };
+  const UM = { value: mk }, US = { value: sc || 1 }, UC = { value: 1 }, UB = o.base || { value: new THREE.Color(0xefe6d6) }, UT = { value: o.tint ?? 0 }, UR = o.breath || { value: 0 }, UL = { value: o.line ?? 0 }, UF = { value: o.fib ?? 0 }, USL = o.sel || { value: 0 };
   mat.userData.uMarble = UM; mat.userData.uCloth = UC;
   const hf = !!o.hasFib;
   mat.onBeforeCompile = sh => {
-    Object.assign(sh.uniforms, { uGrow: U || { value: 0 }, uMarble: UM, uS: US, uCloth: UC, uBase: UB, uTint: UT, uBr: UR, uLine: UL, uFib: UF });
+    Object.assign(sh.uniforms, { uGrow: U || { value: 0 }, uMarble: UM, uS: US, uCloth: UC, uBase: UB, uTint: UT, uBr: UR, uLine: UL, uFib: UF, uSel: USL });
     sh.vertexShader = 'uniform float uGrow;\nuniform float uBr;\nuniform float uS;\nattribute float _edge;\nattribute float _cloth;\n' + (hw ? 'attribute float _grow;\n' : '') + (hf ? 'attribute vec3 _fib;\n' : '') + 'varying float vE;\nvarying float vC;\nvarying vec3 vOP;\nvarying vec3 vOF;\nvarying vec3 vON;\n'
       + sh.vertexShader.replace('#include <begin_vertex>', 'vec3 transformed = vec3(position) + normal * (uGrow + uBr)' + (hw ? ' * _grow' : '') + ';\nvE = _edge; vC = _cloth; vOP = position * uS; vON = normal; vOF = ' + (hf ? '_fib' : 'vec3(0.0)') + ';');
-    sh.fragmentShader = 'uniform float uMarble;\nuniform float uCloth;\nuniform vec3 uBase;\nuniform float uTint;\nuniform float uLine;\nuniform float uFib;\nvarying float vE;\nvarying float vC;\nvarying vec3 vOP;\nvarying vec3 vOF;\nvarying vec3 vON;\n' + NOISE + '\n'
+    sh.fragmentShader = 'uniform float uSel;\nuniform float uMarble;\nuniform float uCloth;\nuniform vec3 uBase;\nuniform float uTint;\nuniform float uLine;\nuniform float uFib;\nvarying float vE;\nvarying float vC;\nvarying vec3 vOP;\nvarying vec3 vOF;\nvarying vec3 vON;\n' + NOISE + '\n'
       + sh.fragmentShader.replace('#include <color_fragment>', `#include <color_fragment>
   vec3 stc = diffuseColor.rgb;                                   // цвет состояния мышцы
   diffuseColor.rgb = mix(uBase, stc, uTint);                     // мрамор с цветным оттенком
@@ -300,9 +300,10 @@ function statue(mat, U, hw, sc, mk, o = {}) {
   float fw = fwidth(vC), hem = fw > 0.0005 && uCloth > 0.5 ? 1.0 - smoothstep(fw * 0.6, fw * 1.8, abs(vC - 0.5)) : 0.0;
   diffuseColor.rgb *= 1.0 - max(ln * 0.55 * (1.0 - cl), hem * 0.7);
   // на ткани контур мышцы светится цветом её состояния + лёгкая подсветка всей мышцы
+  diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.0, 0.42, 0.12), clamp(uSel, 0.0, 1.0) * 0.8);   // выбранная мышца - тёплый оранжевый
   float lnc = (1.0 - smoothstep(0.0006, 0.0028, vE)) * cl;
   vec3 clGlow = stc * (lnc * 1.4 + cl * 0.018) * uLine;`)
-      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - cl) + clGlow;')
+      .replace('#include <emissivemap_fragment>', '#include <emissivemap_fragment>\n  totalEmissiveRadiance = totalEmissiveRadiance * (1.0 - cl) + clGlow + vec3(1.0, 0.5, 0.18) * uSel * (0.22 + 1.6 * pow(1.0 - abs(dot(normal, normalize(vViewPosition))), 2.5));')
       .replace('#include <roughnessmap_fragment>', '#include <roughnessmap_fragment>\n  roughnessFactor = mix(roughnessFactor, 0.82, smoothstep(0.44, 0.56, vC) * uCloth);')
             .replace('#include <lights_physical_fragment>', '#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\n  material.clearcoat *= 1.0 - smoothstep(0.44, 0.56, vC) * uCloth;\n#endif');
   };
@@ -455,8 +456,8 @@ export function createBody(el, opt = {}) {
         // сетки сжаты (KHR_mesh_quantization): у узла свой масштаб, рост задаём в метрах мира
         const ws = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws);
         const hw = !!o.geometry.attributes._grow;
-        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; if (ST) { mats[m].roughness = 0.5; mats[m].sheen = 0.15; mats[m].sheenColor.set(0xffffff); mats[m].clearcoat = 0.2; S.br[m] = { value: 0 }; statue(mats[m], grow[m], hw, ws.x / (opt.scale || 1.06), 0.85, { base: UBASE, tint: 0.5, breath: S.br[m], line: 1, fib: 0.1, hasFib: !!o.geometry.attributes._fib }); } else growify(mats[m], grow[m], hw); o.material = mats[m]; o.userData.m = m; meshes.push(o);
-        glows[m] = glowMat(); if (hw) { glows[m].defines = { HASW: 1 }; glows[m].needsUpdate = true; } glows[m].uniforms.grow = grow[m];
+        mats[m] = mk(0xc0503f); grow[m] = { value: 0, k: 1 / (ws.x || 1) }; if (ST) { mats[m].roughness = 0.5; mats[m].sheen = 0.15; mats[m].sheenColor.set(0xffffff); mats[m].clearcoat = 0.2; S.br[m] = { value: 0 }; S.su[m] = { value: 0 }; statue(mats[m], grow[m], hw, ws.x / (opt.scale || 1.06), 0.85, { sel: S.su[m], base: UBASE, tint: 0.5, breath: S.br[m], line: 1, fib: 0.1, hasFib: !!o.geometry.attributes._fib }); } else growify(mats[m], grow[m], hw); o.material = mats[m]; o.userData.m = m; meshes.push(o);
+        glows[m] = glowMat(); if (hw) { glows[m].defines = { HASW: 1 }; glows[m].needsUpdate = true; } glows[m].uniforms.grow = grow[m]; glows[m].uniforms.off.value = 0.0045 * grow[m].k;
         const gl = new THREE.Mesh(o.geometry, glows[m]); gl.visible = false; gl.renderOrder = 2; o.add(gl); o.userData.glow = gl;
         // якорь подписи: центр и средняя нормаль правой половины (x > 0)
         const P = o.geometry.attributes.position, N = o.geometry.attributes.normal, c = V(0, 0, 0), n = V(0, 0, 0); let k = 0;
@@ -556,7 +557,7 @@ export function createBody(el, opt = {}) {
   };
   cv.addEventListener('pointerdown', onDown); cv.addEventListener('pointerup', onUp); cv.addEventListener('pointercancel', () => { down = null; });
 
-  const S = { br: {}, flex: 0, sel: null, flash: {}, glow: {}, raf: 0, vis: true, idle: 0, tc: {}, te: {}, pulse: {}, wave: {}, t0: performance.now(), growT: {}, skin: opt.skinId || 'atlas' };
+  const S = { br: {}, su: {}, flex: 0, sel: null, flash: {}, glow: {}, raf: 0, vis: true, idle: 0, tc: {}, te: {}, pulse: {}, wave: {}, t0: performance.now(), growT: {}, skin: opt.skinId || 'atlas' };
   const clock = new THREE.Clock();
   function frame() {
     S.raf = requestAnimationFrame(frame);
@@ -590,7 +591,8 @@ export function createBody(el, opt = {}) {
       else mats[m].emissiveIntensity = 1; // без «дыхания»: на телефоне оно выглядело как мерцание
       let k = Math.max(S.glow[m] || 0, S.sat && S.sat[m] ? 0.22 : 0);
       if (p && p.g) k = Math.max(k, p.g * (p.beat ? Math.pow((Math.sin(t * p.f * Math.PI * 2 + m.length * 0.7) + 1) / 2, 6) : (Math.sin(t * p.f * Math.PI * 2 + m.length * 0.7) + 1) / 2));
-      if (S.sel === m || (S.sel === 'chest' && m === 'chest_up')) k = Math.max(k, 0.55 + 0.35 * Math.sin(t * 5));
+      const isSel = S.sel === m || (S.sel === 'chest' && m === 'chest_up');
+      if (S.su[m]) S.su[m].value += ((isSel ? 0.62 + 0.3 * Math.sin(t * 4.2) : 0) - S.su[m].value) * 0.25;   // выбранная мышца целиком светится и пульсирует
       const f = S.flash[m]; if (f) { const a = (performance.now() - f) / 1400; if (a > 1) delete S.flash[m]; else if (a >= 0) k = Math.max(k, 1.6 * (1 - a)); }
       if (k > 0 && S.glow[m] >= 0.7) k *= 0.85 + 0.15 * Math.sin(t * 2.4 + m.length);
       const g = glows[m].uniforms; g.k.value = k; g.t.value = t; g.wave.value = S.wave[m] || 0; g.scan.value = scan;
