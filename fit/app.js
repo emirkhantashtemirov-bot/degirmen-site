@@ -1903,7 +1903,8 @@ function demoLoad() {
   if (S.prof) return;
   S.user = { id: 'demo' };
   S.admin = new URLSearchParams(location.search).has('admin') || location.hostname != 'degirmen-navoi.kz';
-  S.prof = { nick: 'Демо-герой', data: { sex: 'm', by: 2007, height: 178, weight: 77, tw: 72, goal: 'cut', days: 3, exp: 'mid', halal: true, namaz: true, city: 'almaty' }, xp: 0, rank: 0 };
+  const DF = new URLSearchParams(location.search).get('demo') == 'f';   // /fit/?demo=f - женское демо
+  S.prof = { nick: DF ? 'Демо-героиня' : 'Демо-герой', data: { sex: DF ? 'f' : 'm', by: 2007, height: DF ? 165 : 178, weight: DF ? 58 : 77, tw: DF ? 55 : 72, goal: 'cut', days: 3, exp: 'mid', halal: true, namaz: true, city: 'almaty' }, xp: 0, rank: 0 };
   const now = Date.now(), day = 864e5, plan = [['bench', 80, 8], ['incline_bench', 60, 10], ['lateral_raise', 12, 14], ['pushdown_rope', 30, 12], ['row', 70, 10], ['lat_pulldown', 65, 10], ['barbell_curl', 35, 10], ['squat', 100, 6], ['rdl', 90, 8], ['calf_standing', 80, 12]];
   const days = [[0, 1, 2, 3], [4, 5, 6], [7, 8, 9]];
   let k = 0;
