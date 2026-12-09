@@ -451,6 +451,8 @@ export function createBody(el, opt = {}) {
         const m = o.name; o.castShadow = true; o.receiveShadow = false;
         const ST = !!o.geometry.attributes._edge, ws0 = new THREE.Vector3(); o.matrixWorld.decompose(new THREE.Vector3(), new THREE.Quaternion(), ws0);
         if (m === 'bone' || m === 'skin') { o.material = new THREE.MeshStandardMaterial({ color: sk.bone, roughness: sk.rough, metalness: sk.metal, envMapIntensity: 0.7, side: m === 'skin' ? THREE.FrontSide : THREE.DoubleSide }); if (ST) statue(o.material, null, false, ws0.x / (opt.scale || 1.06), 1, { tint: 1 }); boneMats.push(o.material); return; }
+        // волосы (женская модель): тёмный каштан с мягким блеском прядей, не выбираются пальцем
+        if (m === 'hair') { o.material = new THREE.MeshPhysicalMaterial({ color: 0x3a281e, roughness: 0.55, metalness: 0, sheen: 0.55, sheenRoughness: 0.4, sheenColor: new THREE.Color(0x8a6650), clearcoat: 0.25, clearcoatRoughness: 0.55, envMapIntensity: 0.6, side: THREE.DoubleSide }); o.castShadow = true; return; }
         if (m === 'top') { o.material = new THREE.MeshPhysicalMaterial({ color: 0x24201d, roughness: 0.78, metalness: 0, sheen: 0.6, sheenRoughness: 0.5, sheenColor: new THREE.Color(0x6a5a4a), envMapIntensity: 0.5 }); return; }
         if (!MUSCLES.includes(m)) { o.material = mk(m === 'tract' ? 0xe9dfcf : 0xb8705f); if (m === 'tract') o.material.clearcoat = 0.1; return; }
         // сетки сжаты (KHR_mesh_quantization): у узла свой масштаб, рост задаём в метрах мира

@@ -124,6 +124,16 @@ if (process.env.MBMERGE != '0') for (let i = 0; i < NV; i++) { const m = /^(rhom
 { let H0 = 0; for (let i = 1; i < V.length; i += 3) H0 = Math.max(H0, V[i]);
   for (let i = 0; i < NV; i++) { const x = Math.abs(V[i * 3]), y = V[i * 3 + 1] / H0, z = V[i * 3 + 2]; if (y < 0.40 || y > 0.515) continue;
     const hw = 0.014 + (y - 0.44) * (0.036 / 0.07); if ((z > -0.035 && x < Math.max(0.014, hw) && y > 0.43) || (y <= 0.46 && x < 0.022 && z > -0.07)) lab[i] = 'skin'; } }
+// у женщины грудь (форма BSHAPE) лежит на большой грудной: косые, зубчатые и широчайшие на неё не заходят
+if (SEX == 'female' && process.env.BSHAPE != '0') { let H0 = 0; for (let i = 1; i < V.length; i += 3) H0 = Math.max(H0, V[i]); const sc = H0 / 1.599, E = k => +process.env[k];
+  const C0 = [(E('BCX') || 0.086) * sc, (E('BCY') || 1.168) * sc, (E('BCZ') || 0.078) * sc], R = [(E('BRX') || 0.062) * sc, (E('BRY') || 0.064) * sc, (E('BRZ') || 0.084) * sc], TL = E('BTILT') || 0.22, KX = +(process.env.BPEC || 1.35);
+  // какая метка большой грудной стоит на каждой стороне (по большинству вершин)
+  const cnt = { 1: {}, '-1': {} }; for (let i = 0; i < NV; i++) if (/^pec_stern\./.test(lab[i])) { const sg = V[i * 3] > 0 ? 1 : -1; cnt[sg][lab[i]] = (cnt[sg][lab[i]] || 0) + 1; }
+  const pecOf = sg => Object.entries(cnt[sg]).sort((a2, b2) => b2[1] - a2[1])[0]?.[0];
+  let nb = 0; for (let i = 0; i < NV; i++) { if (!/^(oblique|serratus|lat|pec_abd)\./.test(lab[i])) continue; const sg = V[i * 3] > 0 ? 1 : -1, c = [C0[0] * sg, C0[1], C0[2]], ct = Math.cos(TL * sg), st = Math.sin(TL * sg);
+    const d = [V[i * 3] - c[0], V[i * 3 + 1] - c[1], V[i * 3 + 2] - c[2]]; if (d[2] < -0.03 * sc) continue; const lx = d[0] * ct - d[2] * st, lz = d[0] * st + d[2] * ct;
+    if ((lx / (R[0] * KX)) ** 2 + (d[1] / (R[1] * KX)) ** 2 + (lz / (R[2] * KX)) ** 2 < 1 && pecOf(sg)) { lab[i] = pecOf(sg); nb++; } }
+  if (process.env.DBG) console.log('breast relabeled to pec', nb); }
 // убираем островки: у каждой части оставляем крупные куски, мелкие отдаём соседям
 for (let pass = 0; pass < 3; pass++) {
   const comp = new Int32Array(NV).fill(-1), sizes = [], clab = []; let nc = 0;
@@ -520,6 +530,82 @@ for (const f of F) { if (f.every(v => headDrop.has(v))) continue; if (pleat(f)) 
 
 if (process.env.HEADP == '2') console.log('face pleats hidden', nPleat);
 // сборка: каждая часть упрощается отдельно (её граница не трогается - линии между мышцами остаются точными)
+// ---------- волосы (у женщины): wolf cut до плеч с чёлкой ----------
+// Каждая прядь - сплюснутая трубка: растёт от макушки, падает под тяжестью, огибает голову, уши и плечи (проверка столкновений
+// с сеткой тела), концы рваные и чуть подкручены наружу. Верхние слои короче (до скул и челюсти), нижние - до плеч; спереди
+// чёлка до бровей и пряди вдоль лица. Под прядями - «шапочка» того же цвета, чтобы между прядями не просвечивал мрамор.
+function makeHair(NL, SIDES) {
+  let seed = 9173; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+  const hv = [...head].filter(v => N1[v].length), bb = [1e9, 1e9, 1e9, -1e9, -1e9, -1e9];
+  for (const v of hv) for (let k = 0; k < 3; k++) { bb[k] = Math.min(bb[k], V[v * 3 + k]); bb[k + 3] = Math.max(bb[k + 3], V[v * 3 + k]); }
+  const Hh = bb[4] - bb[1], cx = (bb[0] + bb[3]) / 2, cz = bb[2] + (bb[5] - bb[2]) * 0.45, hc = [cx, bb[1] + Hh * 0.55, cz];
+  const ss = (a2, b2, v) => { const t = Math.max(0, Math.min(1, (v - a2) / (b2 - a2))); return t * t * (3 - 2 * t); };
+  // радиус головы по направлениям
+  const NT = 90, NP = 180, RH = new Float64Array(NT * NP);
+  const bin = (x, y, z) => { const r = Math.hypot(x, y, z) || 1e-9; return Math.min(NT - 1, Math.acos(Math.max(-1, Math.min(1, y / r))) / Math.PI * NT | 0) * NP + Math.min(NP - 1, (Math.atan2(x, z) + Math.PI) / (2 * Math.PI) * NP | 0); };
+  for (const v of hv) { const x = V[v * 3] - hc[0], y = V[v * 3 + 1] - hc[1], z = V[v * 3 + 2] - hc[2], b = bin(x, y, z); RH[b] = Math.max(RH[b], Math.hypot(x, y, z)); }
+  for (let it = 0; it < 6; it++) { const o = Float64Array.from(RH); for (let t = 0; t < NT; t++) for (let q = 0; q < NP; q++) { let m = RH[t * NP + q]; for (let a2 = -1; a2 <= 1; a2++) for (let b2 = -1; b2 <= 1; b2++) { const tt = Math.max(0, Math.min(NT - 1, t + a2)); m = Math.max(m, RH[tt * NP + (q + b2 + NP) % NP]); } o[t * NP + q] = it < 2 ? m : (RH[t * NP + q] || m); } RH.set(o); }
+  const rHead = (x, y, z) => RH[bin(x, y, z)];
+  // «оболочка» тела под головой: радиус от оси шеи по высоте (1 см) и углу (10°)
+  const NY = 40, NA = 36, y0 = bb[1] - 0.25, RB = new Float64Array(NY * NA);
+  for (let i = 0; i < NV; i++) { if (head.has(i) || !N1[i].length) continue; const x = V[i * 3] - cx, y = V[i * 3 + 1], z = V[i * 3 + 2] - cz; if (y < y0 || y > bb[1] + 0.06 || Math.abs(x) > 0.26) continue;
+    const j = Math.min(NY - 1, (y - y0) / 0.01 | 0), a2 = Math.min(NA - 1, (Math.atan2(x, z) + Math.PI) / (2 * Math.PI) * NA | 0); RB[j * NA + a2] = Math.max(RB[j * NA + a2], Math.hypot(x, z)); }
+  const rBody = (y, ang) => { const j = Math.max(0, Math.min(NY - 1, (y - y0) / 0.01 | 0)), a2 = Math.min(NA - 1, (ang + Math.PI) / (2 * Math.PI) * NA | 0); let m = 0; for (let d = -1; d <= 1; d++) m = Math.max(m, RB[j * NA + (a2 + d + NA) % NA], RB[Math.max(0, j - 1) * NA + (a2 + d + NA) % NA]); return m; };
+  // плечи: первая высота сверху вниз, где тело резко шире шеи
+  let yS = bb[1] - 0.11; { const neck = rBody(bb[1] - 0.03, Math.PI / 2); for (let y = bb[1] - 0.04; y > y0; y -= 0.005) if (rBody(y, Math.PI / 2) > neck + 0.07) { yS = y; break; } }
+  const yChin = bb[1], yBrow = bb[1] + Hh * +(process.env.HBROW || 0.7), neckR = rBody(bb[1] - 0.03, Math.PI / 2);
+  // линия роста волос: спереди высоко (лоб), у ушей выше уха, сзади низко (затылок)
+  const hairline = ph => { const a2 = Math.abs(ph); return a2 < 1.0 ? bb[1] + Hh * (0.8 - 0.08 * ss(0.5, 1.0, a2)) : bb[1] + Hh * (0.72 - 0.36 * ss(1.2, 2.6, a2)); };
+  const crown = [hc[0], bb[4], hc[2] - (bb[5] - bb[2]) * 0.12];
+  const P = [], N = [], I = [];
+  const collide = p => { const dx = p[0] - hc[0], dy = p[1] - hc[1], dz = p[2] - hc[2], r = Math.hypot(dx, dy, dz);
+    if (p[1] > yChin - 0.02) { const rh = rHead(dx, dy, dz) + p[3]; if (r < rh) { const k = rh / r; p[0] = hc[0] + dx * k; p[1] = hc[1] + dy * k; p[2] = hc[2] + dz * k; } }
+    const ax = p[0] - cx, az = p[2] - cz, rr = Math.hypot(ax, az), rb = rBody(p[1], Math.atan2(ax, az)) + p[3]; if (p[1] < yChin + 0.01 && rb > p[3] && rr < rb) { if (rb - p[3] > neckR + 0.012 || p[1] < yS + 0.03) return true; const k = rb / (rr || 1e-6); p[0] = cx + ax * k; p[2] = cz + az * k; p[4] = 1; } return false; };
+  // кольцо сечения пряди
+  const tube = (pts, w0, t0, flick) => { const n = pts.length; if (n < 3) return; const base = P.length / 3;
+    for (let i = 0; i < n; i++) { const p = pts[i], q = pts[Math.min(n - 1, i + 1)], o = pts[Math.max(0, i - 1)]; let d = [q[0] - o[0], q[1] - o[1], q[2] - o[2]]; const dl = Math.hypot(...d) || 1; d = d.map(x => x / dl);
+      let no = [p[0] - hc[0], p[1] < yChin ? 0 : p[1] - hc[1], p[2] - hc[2]]; const nl = Math.hypot(...no) || 1; no = no.map(x => x / nl);
+      let w = [d[1] * no[2] - d[2] * no[1], d[2] * no[0] - d[0] * no[2], d[0] * no[1] - d[1] * no[0]]; const wl = Math.hypot(...w) || 1; w = w.map(x => x / wl);
+      const tt = [w[1] * d[2] - w[2] * d[1], w[2] * d[0] - w[0] * d[2], w[0] * d[1] - w[1] * d[0]], s = i / (n - 1), taper = Math.pow(1 - s, 0.7) * 0.92 + 0.08 * (1 - s), ww = w0 * taper, th = t0 * (0.35 + 0.65 * (1 - s));
+      for (let k = 0; k < SIDES; k++) { const a2 = k / SIDES * Math.PI * 2, ca = Math.cos(a2), sa = Math.sin(a2);
+        for (let c = 0; c < 3; c++) { P.push(p[c] + w[c] * ca * ww + tt[c] * sa * th); } const nn = [w[0] * ca * th + tt[0] * sa * ww, w[1] * ca * th + tt[1] * sa * ww, w[2] * ca * th + tt[2] * sa * ww], l2 = Math.hypot(...nn) || 1; N.push(nn[0] / l2, nn[1] / l2, nn[2] / l2); } }
+    for (let i = 0; i < n - 1; i++) for (let k = 0; k < SIDES; k++) { const a2 = base + i * SIDES + k, b2 = base + i * SIDES + (k + 1) % SIDES, c2 = a2 + SIDES, d2 = b2 + SIDES; I.push(a2, c2, b2, b2, c2, d2); } };
+  // пряди
+  let made = 0;
+  for (let tries = 0; made < NL && tries < NL * 30; tries++) {
+    const u = rnd() * 2 - 1, ph = (rnd() * 2 - 1) * Math.PI, sy = Math.sqrt(1 - u * u), dir = [Math.sin(ph) * sy * 0, 0, 0];
+    const dx = Math.sin(ph) * Math.sqrt(1 - u * u), dy = u, dz = Math.cos(ph) * Math.sqrt(1 - u * u); if (dy < -0.2) continue;
+    const r0 = rHead(dx, dy, dz); if (!r0) continue; const root = [hc[0] + dx * r0, hc[1] + dy * r0, hc[2] + dz * r0]; if (root[1] < hairline(ph)) continue;
+    const front = Math.abs(ph) < 1.0, temple = !front && Math.abs(ph) < 1.5, upper = ss(0.25, 0.9, dy);
+    const layer = rnd(); const off = (front ? 0.006 : 0.012) + 0.016 * layer + 0.012 * upper;   // объём: верхние слои дальше от головы
+    let yEnd = front ? yBrow - 0.004 - (yBrow - yChin - Hh * 0.18) * ss(0.25, 1.0, Math.abs(ph)) + rnd() * 0.01 : temple ? yChin + Hh * 0.12 - rnd() * 0.05 : Math.max(yS + 0.018, yS + 0.02 + (yChin - yS) * upper * 0.7 * rnd() - rnd() * 0.01);
+    // направление: от макушки по поверхности, дальше вниз под тяжестью
+    let d = [root[0] - crown[0], Math.min(0, root[1] - crown[1]) - 0.035, root[2] - crown[2]]; { const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl); }
+    if (front) { const sx = Math.sign(dx || 1) * (0.35 + 0.4 * ss(0, 0.6, Math.abs(ph))); d = [d[0] + sx, d[1], d[2]]; const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl); }
+    const p = [root[0], root[1], root[2], off]; collide(p); const pts = [[p[0], p[1], p[2]]], step = 0.0085, side = rnd() * 2 - 1, ph0 = rnd() * 6.28;
+    for (let i = 0; i < 90; i++) { const g = front ? 0.16 : 0.24; d = [d[0] * (1 - g), d[1] * (1 - g) - g, d[2] * (1 - g)]; const nl = Math.hypot(...d) || 1; d = d.map(x => x / nl);
+      const prev = [p[0], p[1], p[2]]; p[0] += d[0] * step; p[1] += d[1] * step; p[2] += d[2] * step; p[3] = off * (1 + 0.6 * ss(yChin, yS, p[1])); if (collide(p)) { p[0] = prev[0]; p[1] = prev[1]; p[2] = prev[2]; break; }
+      // лицо ниже бровей открыто: прядь, попавшую туда, отводим в сторону (поворот вокруг вертикали головы)
+      { const ax = p[0] - hc[0], az = p[2] - hc[2], an = Math.atan2(ax, az), FA = +(process.env.HFACEA || 0.95); if (p[1] < yBrow - 0.004 && Math.abs(an) < FA) { const r = Math.hypot(ax, az), na = Math.sign(an || side) * FA; p[0] = hc[0] + Math.sin(na) * r; p[2] = hc[2] + Math.cos(na) * r; } }
+      // волна wolf cut
+      const wv = 0.0009 * Math.sin(i * 0.32 + ph0) * ss(0, 14, i); p[0] += Math.cos(ph) * wv * side; p[2] -= Math.sin(ph) * wv * side;
+      d = [p[0] - prev[0], p[1] - prev[1], p[2] - prev[2]]; { const l2 = Math.hypot(...d) || 1; d = d.map(x => x / l2); } if (p[4]) { d = [d[0] * 0.15, -1, d[2] * 0.15]; const l3 = Math.hypot(...d); d = d.map(x => x / l3); p[4] = 0; }
+      pts.push([p[0], p[1], p[2]]); if (p[1] < yEnd) break; }
+    for (let it = 0; it < 4; it++) for (let i = 1; i < pts.length - 1; i++) for (let c = 0; c < 3; c++) pts[i][c] = pts[i][c] * 0.5 + (pts[i - 1][c] + pts[i + 1][c]) * 0.25;
+    for (let i = pts.length - 2; i > 0; i--) if (Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1], pts[i][2] - pts[i - 1][2]) < step * 0.45) pts.splice(i, 1);
+    if (pts.length < (front ? 4 : 10)) continue;   // короткие «огрызки» у затылка (сразу упёрлись в шею) не рисуем
+    // концы: подкрутка наружу (рваные края)
+    const n = pts.length, fl = (front ? 0.0015 : 0.006) * (0.5 + rnd());
+    for (let i = Math.floor(n * 0.6); i < n; i++) { const t = (i - n * 0.6) / (n * 0.4), q = pts[i]; let o = [q[0] - hc[0], 0, q[2] - hc[2]]; const ol = Math.hypot(...o) || 1; q[0] += o[0] / ol * fl * t * t; q[2] += o[2] / ol * fl * t * t; }
+    const w0 = (front ? 0.022 : 0.042) + rnd() * (front ? 0.012 : 0.018); tube(pts, w0, 0.009 + rnd() * 0.004, fl); made++; }
+  // шапочка под прядями
+  { const base = P.length / 3, map = new Map(); const id = v => { if (!map.has(v)) { map.set(v, P.length / 3); for (let k = 0; k < 3; k++) P.push(V[v * 3 + k] + (V[v * 3 + k] - hc[k]) * 0.035); const nn = [V[v * 3] - hc[0], V[v * 3 + 1] - hc[1], V[v * 3 + 2] - hc[2]], l2 = Math.hypot(...nn); N.push(nn[0] / l2, nn[1] / l2, nn[2] / l2); } return map.get(v); };
+    const inCap = v => V[v * 3 + 1] > hairline(Math.atan2(V[v * 3] - hc[0], V[v * 3 + 2] - hc[2])) + 0.006;
+    for (const f of F) { if (!f.every(v => head.has(v) && inCap(v))) continue; for (let t = 1; t + 1 < f.length; t++) I.push(id(f[0]), id(f[t]), id(f[t + 1])); } }
+  console.log('hair locks', made, 'tris', I.length / 3, 'shoulders y', yS.toFixed(3));
+  return { P, N, I };
+}
+const HAIR = SEX == 'female' && process.env.HAIR != '0' ? [makeHair(+(process.env.HAIRN || 170), 8), makeHair(+(process.env.HAIRN_LO || 100), 5)] : null;
 async function writeGLB(OUTF, RATIO) {
 const doc = new Document(), buf = doc.createBuffer(), sc = doc.createScene('hero'); let tot = 0; const rep = {};
 const byG = {}; for (const l of Object.keys(parts)) (byG[GRP(l)] = byG[GRP(l)] || []).push(l);
@@ -551,6 +637,10 @@ for (const [g, LS] of Object.entries(byG)) {
   sc.addChild(doc.createNode(g).setMesh(mesh));
   rep[g] = I2.length / 3; tot += I2.length / 3;
 }
+if (HAIR) { const H = HAIR[RATIO < 0.5 ? 1 : 0], vc = H.P.length / 3;
+  const prim = doc.createPrimitive().setAttribute('POSITION', doc.createAccessor().setType('VEC3').setArray(new Float32Array(H.P)).setBuffer(buf)).setAttribute('NORMAL', doc.createAccessor().setType('VEC3').setArray(new Float32Array(H.N)).setBuffer(buf))
+    .setIndices(doc.createAccessor().setType('SCALAR').setArray(vc < 65536 ? new Uint16Array(H.I) : new Uint32Array(H.I)).setBuffer(buf));
+  sc.addChild(doc.createNode('hair').setMesh(doc.createMesh('hair').addPrimitive(prim))); rep.hair = H.I.length / 3; tot += H.I.length / 3; }
 doc.getRoot().getAsset().copyright = 'Superhero hero body: MakeHuman/MPFB base mesh (CC0). Muscle group layout derived from Écorché (github.com/Charleeh/ecorche), CC BY-SA 4.0, based on BodyParts3D (CC BY 4.0) and Z-Anatomy (CC BY-SA 4.0).';
 doc.createExtension(EXTMeshoptCompression).setRequired(true).setEncoderOptions({ method: EXTMeshoptCompression.EncoderMethod.QUANTIZE });
 await doc.transform(quantize({ pattern: /^(POSITION|NORMAL)$/, quantizePosition: 14, quantizeNormal: 10 }), meshoptFn({ encoder: MeshoptEncoder, level: 'medium' }));
