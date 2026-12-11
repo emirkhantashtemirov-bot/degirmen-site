@@ -2,7 +2,7 @@
 <html lang="ru">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no,interactive-widget=resizes-content">
 <meta name="theme-color" content="#0a0908">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -602,6 +602,10 @@ body.noscroll{overflow:hidden}
 [data-theme=light] .auth2 input.in,[data-theme=light] .afl input{background:#0f0d0c;color:var(--tx)}
 
 .thx,.thx *{transition:background-color .4s,color .4s,border-color .4s,fill .4s!important}
+/* клавиатура: шторка и строка ввода над ней, нижнее меню прячется, пока печатаешь */
+.sheet{bottom:var(--kb,0px);max-height:calc(var(--vvh,100vh) * .9)}
+.typing .nav{display:none}
+.typing .wbar{bottom:var(--kb,0px)}
 </style>
 </head>
 <body>

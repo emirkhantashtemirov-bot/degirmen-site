@@ -53,12 +53,16 @@ public class MainActivity extends Activity {
         super.onCreate(b);
         web = new WebView(this);
         web.setBackgroundColor(0xFF07080D);
-        setContentView(web);
+        // WebView сам отступы не учитывает - кладём его в контейнер, отступы (полосы и клавиатура) ставим контейнеру
+        android.widget.FrameLayout root = new android.widget.FrameLayout(this);
+        root.setBackgroundColor(0xFF07080D);
+        root.addView(web, new android.widget.FrameLayout.LayoutParams(-1, -1));
+        setContentView(root);
         // Android 15-16 рисует приложение под строкой состояния и кнопками: отодвигаем страницу от системных полос и клавиатуры
         if (Build.VERSION.SDK_INT >= 30) {
             getWindow().setDecorFitsSystemWindows(false);  // одинаково на всех версиях: отступы ставим сами
             getWindow().getDecorView().setBackgroundColor(0xFF07080D);
-            web.setOnApplyWindowInsetsListener((v, ins) -> {
+            root.setOnApplyWindowInsetsListener((v, ins) -> {
                 android.graphics.Insets i = ins.getInsets(WindowInsets.Type.systemBars() | WindowInsets.Type.displayCutout() | WindowInsets.Type.ime());
                 v.setPadding(i.left, i.top, i.right, i.bottom);
                 return WindowInsets.CONSUMED;

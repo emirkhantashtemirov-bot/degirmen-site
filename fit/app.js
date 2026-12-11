@@ -421,7 +421,7 @@ async function loadUsda() {
   } catch (e) { }
 }
 // сахар и ГИ для блюда, которое распознал ИИ: берём из базы похожего продукта, иначе осторожная оценка
-function guessSG(name, c, g) { const m = findFood(name); if (m && m.c > 0) return { s: r1(Math.min(c, m.s * c / m.c)), gi: m.gi || 0 }; return { s: r1(c * 0.25), gi: c >= 5 ? 55 : 0 }; }
+function guessSG(name, c, g) { const m = findFood(name); if (m && m.c > 0) return { s: r1(Math.min(c, m.s * c / m.c)), gi: c >= 1 ? m.gi || 0 : 0 }; return { s: r1(c * 0.25), gi: c >= 5 ? 55 : 0 }; }
 function sugarCard() {
   const d = sugarDay(), pct = d.su / Math.max(1, d.norm) * 100;
   const glL = d.gl < 80 ? ['низкая', 'var(--grn)'] : d.gl <= 120 ? ['средняя', 'var(--gold)'] : ['высокая', 'var(--red)'];
@@ -854,7 +854,7 @@ function foodHtml() {
     ${eat}</div>
   ${ramCard()}${sugarCard()}
   ${mealsList().map(([k, n]) => { const it = L.filter(f => f.meal == k), s = it.reduce((a, f) => a + +f.kcal, 0); return `<div class="meal"><h3>${n}</h3><span class="xs mu" style="margin-right:10px">${s ? nf(s) + ' ккал' : ''}</span><button class="b s" data-a="addFood" data-k="${k}">${IC.plus}</button></div>
-    <div>${it.map(f => { const sg = sugarDest(f, win); return `<div class="fi"><div class="sp"><div>${esc(f.name)}${sg ? `<span class="sug ${sg[0]}">${sg[1]}</span>` : ''}</div><div class="xs mu"><span data-a="fTime" data-k="${f.id}" style="color:var(--blu);font-weight:700">${new Date(f.at || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span> · ${nf(f.g)} г · Б ${nf(f.p)} · Ж ${nf(f.f)} · У ${nf(f.c)}${+f.s ? ` · сахар ${nf(f.s, 1)}` : ''}${+f.gi ? ` · ГИ ${nf(f.gi)}` : ''}</div></div><span class="k">${nf(f.kcal)}</span><button class="ib" style="width:30px;height:30px;background:none;border:0" data-a="delFood" data-k="${f.id}">${IC.x}</button></div>`; }).join('')}</div>`; }).join('')}
+    <div>${it.map(f => { const sg = sugarDest(f, win); return `<div class="fi"><div class="sp"><div>${esc(f.name)}${sg ? `<span class="sug ${sg[0]}">${sg[1]}</span>` : ''}</div><div class="xs mu"><span data-a="fTime" data-k="${f.id}" style="color:var(--blu);font-weight:700">${new Date(f.at || Date.now()).toLocaleTimeString('ru-RU', { hour: '2-digit', minute: '2-digit' })}</span> · ${nf(f.g)} г · Б ${nf(f.p)} · Ж ${nf(f.f)} · У ${nf(f.c)}${+f.s ? ` · сахар ${nf(f.s, 1)}` : ''}${+f.gi && +f.c >= 1 ? ` · ГИ ${nf(f.gi)}` : ''}</div></div><span class="k">${nf(f.kcal)}</span><button class="ib" style="width:30px;height:30px;background:none;border:0" data-a="delFood" data-k="${f.id}">${IC.x}</button></div>`; }).join('')}</div>`; }).join('')}
   <div class="grid2" style="margin-top:14px"><button class="b v" data-a="addFood" data-k="${hr < 11 ? 'br' : hr < 16 ? 'lu' : hr < 21 ? 'di' : 'sn'}" data-t="photo">${IC.cam} ${t('Фото еды')}</button><button class="b" data-a="addFood" data-k="${hr < 11 ? 'br' : hr < 16 ? 'lu' : hr < 21 ? 'di' : 'sn'}" data-t="text">${t('Описать словами')}</button></div>`;
 }
 function eatHint(left) {
@@ -1583,7 +1583,7 @@ function aiFoodResult(r, photo) {
   aiTotals(); countUp($('#fres'));
 }
 A.fAiAdd = async () => { const rows = []; S.fAi.forEach((i, k) => { if (!$('#fa' + k).checked) return; const g = +$('#fag' + k).value.replace(',', '.') || i.g, m = i.g ? g / i.g : 1; const sg = i.s != null ? { s: r1(i.s * m), gi: i.gi || 0 } : guessSG(i.name, i.c * m, g); rows.push({ name: i.name, g, kcal: r1(i.kcal * m), p: r1(i.p * m), f: r1(i.f * m), c: r1(i.c * m), s: sg.s, gi: sg.gi, src: 'ai', food_id: i.fid || null }); }); if (rows.length) await addRows(rows); };
-async function addRows(rows) { try { await DB.addFood(rows.map(r => ({ ...r, meal: S.fMeal }))); closeSheet(true); render(); toast('Добавлено'); vib(15); } catch (e) { toast(e.message, 1); } }
+async function addRows(rows) { try { await DB.addFood(rows.map(r => ({ ...r, gi: (+r.c || 0) < 1 ? 0 : r.gi, meal: S.fMeal }))); closeSheet(true); render(); toast('Добавлено'); vib(15); } catch (e) { toast(e.message, 1); } }
 async function photoToData(file) {
   const img = await createImageBitmap(file); const k = Math.min(1, 1024 / Math.max(img.width, img.height));
   const c = document.createElement('canvas'); c.width = img.width * k; c.height = img.height * k; c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
@@ -2939,5 +2939,14 @@ if ('serviceWorker' in navigator && !DEMO) {
     document.addEventListener('visibilitychange', () => { if (document.visibilityState == 'visible') { if (fresh) location.reload(); else reg.update().catch(() => { }); } });
   }).catch(() => { });
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (!had || fresh) return; fresh = true; if (Date.now() - t0 < 6000) location.reload(); });
+}
+// клавиатура: если окно не сжалось само, поднимаем шторку и строку ввода над клавиатурой
+{
+  const R = document.documentElement, vv = window.visualViewport;
+  const kb = () => { if (!vv) return; const h = Math.max(0, Math.round(innerHeight - vv.height - vv.offsetTop)); R.style.setProperty('--kb', (h > 60 ? h : 0) + 'px'); R.style.setProperty('--vvh', Math.round(vv.height) + 'px'); };
+  if (vv) { vv.addEventListener('resize', kb); vv.addEventListener('scroll', kb); kb(); }
+  const isIn = t => t && t.matches && t.matches('input:not([type=checkbox]):not([type=radio]):not([type=range]):not([type=file]),textarea');
+  document.addEventListener('focusin', e => { if (!isIn(e.target)) return; R.classList.add('typing'); setTimeout(() => { kb(); if (e.target.closest('.sheet')) e.target.scrollIntoView({ block: 'nearest', behavior: 'smooth' }); }, 350); });
+  document.addEventListener('focusout', () => setTimeout(() => { if (!isIn(document.activeElement)) R.classList.remove('typing'); kb(); }, 100));
 }
 boot();
