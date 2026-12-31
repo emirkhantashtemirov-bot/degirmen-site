@@ -5606,7 +5606,7 @@ try{localStorage.removeItem('dn_theme')}catch{}
 {const _x=scr;scr=function(){const r=_x.apply(this,arguments);thApply();return r}}
 // ---------- витрина v2: карточка товара на весь экран, фото «растворяется» в фоне; карточки меню в цвет студийного фона ----------
 // Цвет фона снят с самих файлов (низ кадра, 6% высоты): первые 6 знаков - фото media/p, вторые - первый кадр видео media/v.
-const SAND={spd:'ecceaaeacca9',btd:'ecceaaebcca8',tk3:'e1c5a2dfc3a0',cbo:'ebcdaae9cba8',am:'e4c39dd9b997',bat:'e3c198d3b591',cp:'dec19fd1b597',es:'e2c8aad5bca2',fw:'ddc1a3ceb399',gl:'e0c09cd0b291',isk:'ddbe9ed0b397',krc:'e1c09bd3b492',krs:'e5c39fd7b896',la:'d7ba99c9ad8f',lav:'ecceaadec2a1',lbz:'ecd3b7dfc6ad',llb:'ecdabee3d1b9',lmm:'efd0abe1c3a2',lmo:'ebd1afdec3a5',lpe:'e8cfafd9c0a3',pl:'d6ba9cc6ac92',pn:'e0c2a0cfb396',ra:'e5c7a3d7ba9a',ta:'e6cdb1d9c1a9',tb:'c7a280bd9a7b',tc:'e3c6a1d5ba9a',tg:'e8d0b1dbc4a9',tk1:'e6c8a4d7bc9b',tk2:'e6cca9d9c0a1',to:'e8c7a1d9ba99',
+const SAND={spd:'ecceaaeacca9',btd:'ecceaaebcca8',tk3:'e0c5a1dfc2a0',cbo:'ebcdaae9cba8',am:'e4c39dd9b997',bat:'e3c198d3b591',cp:'dec19fd1b597',es:'e2c8aad5bca2',fw:'ddc1a3ceb399',gl:'e0c09cd0b291',isk:'ddbe9ed0b397',krc:'e1c09bd3b492',krs:'e5c39fd7b896',la:'d7ba99c9ad8f',lav:'ecceaadec2a1',lbz:'ecd3b7dfc6ad',llb:'ecdabee3d1b9',lmm:'efd0abe1c3a2',lmo:'ebd1afdec3a5',lpe:'e8cfafd9c0a3',pl:'d6ba9cc6ac92',pn:'e0c2a0cfb396',ra:'e5c7a3d7ba9a',ta:'e6cdb1d9c1a9',tb:'c7a280bd9a7b',tc:'e3c6a1d5ba9a',tg:'e8d0b1dbc4a9',tk1:'e6c8a4d7bc9b',tk2:'e6cca9d9c0a1',to:'e8c7a1d9ba99',
  lhm:'d6b798c2a68c',pd_ch:'d2b290c1a387',pd_mt:'dbbf9fcdb397',pd_mx:'dbbb98c9ac8f',pz_mg:'d7b38ec6a686',pz_sj:'dbc1a6ceb59d',pz_ck:'d6b592c5a789',pz_4c:'d5b38fc7a889',bg_bf:'e6caa9d9bfa1',bg_ck:'e4c8a7d2ba9e',bg_mx:'e5c8a6d8bea0',
  kasha:'e1c3a2d3b697',menemen:'debd9acfb092',eggs:'d8b896c7a78a',kahvalti:'debc99ceae90',simit:'e0be97d2b291',borek:'d9b999c9ab90',bliny:'dcb996caa88a',lav_bf:'e6c29cd7b695',lav_ck:'e7c295d7b48d',la_ice:'e0c6a8d2b99e',tea_pot:'e6c7a7d6ba9e'};
 function sandK(k,v){const c=k&&SAND[k];return c?'#'+(v?c.slice(6):c.slice(0,6)):''}
@@ -5887,6 +5887,7 @@ html.ap-kiosk .kpaynote{font-size:18px}html.ap-kiosk .kdpay b{white-space:nowrap
 html.ap-kiosk .kmill,html.ap-kiosk .kmill *{color:#b8432c}
 html.ap-kiosk .kdin,html.ap-kiosk .kwin{box-shadow:0 30px 80px rgba(70,40,15,.35)}
 @media(min-width:700px){html.ap-kiosk body{background:#f1e2cd}html.ap-kiosk .scr{box-shadow:0 0 0 100vmax rgba(70,45,25,.35)}}
+html.ap-kiosk .scr.pm .circ.hv{aspect-ratio:auto;height:47vh}html.ap-kiosk .scr.pm .gt{min-width:104px}
 html.ap-kiosk .kcart .qty button{width:52px;height:52px;font-size:24px}
 html.ap-kiosk .ftr .main{min-height:64px;font-size:20px}
 html.ap-kiosk .qrov{background:#f6ecdd;color:#2a1d15;z-index:9999}
