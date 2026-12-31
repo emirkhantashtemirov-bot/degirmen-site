@@ -1961,26 +1961,26 @@ if(navigator.onLine===false)(document.readyState=='loading'?addEventListener('DO
 const tFetch=(u,o={})=>{const url=String(u?.url||u),ms=/\/storage\//.test(url)?120000:/\/functions\//.test(url)?90000:25000,ac=new AbortController(),tm=setTimeout(()=>ac.abort(),ms);if(o.signal){if(o.signal.aborted)ac.abort();else o.signal.addEventListener('abort',()=>ac.abort())}return fetch(u,{...o,signal:ac.signal}).finally(()=>clearTimeout(tm))};
 const sb=supabase.createClient('https://nctmbakzbzzkygndaklr.supabase.co','eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6Im5jdG1iYWt6Ynp6a3lnbmRha2xyIiwicm9sZSI6ImFub24iLCJpYXQiOjE3OTExMTAxNDQsImV4cCI6MjEwNjY4NjE0NH0.Bg8pBWWaVWsMhdiPBqIwoU2Rx_DkaWpYllj6SpHGnig',{global:{fetch:tFetch}});
 const LS={get(k,d){try{const v=localStorage.getItem(k);return v?JSON.parse(v):d}catch{return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch{}}};
-const LANGS=['ru','kk','en'],CATS=['dn','cf','sw','tea','lem','tk'],CE={sw:'🥐',dn:'🌯',cf:'☕',tea:'🫖',lem:'🍹',tk:'🍵'};  // эмодзи - только заглушка, если нет фото
+const LANGS=['ru','kk','en'],CATS=['dn','cb','cf','sw','tea','lem','tk'],CE={cb:'🍟',sw:'🥐',dn:'🌯',cf:'☕',tea:'🫖',lem:'🍹',tk:'🍵'};  // эмодзи - только заглушка, если нет фото
 const IC={user:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>',x:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 6l12 12M18 6L6 18"/></svg>',plus:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 5v14M5 12h14"/></svg>',chk:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M5 12.5l4.5 4.5L19 7.5"/></svg>',chv:'<svg class="chv" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M9 5l7 7-7 7"/></svg>',back:'<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M15 5l-7 7 7 7"/></svg>'};
 const T={
 ru:{menu:'Меню',orders:'Заказы',kas:'Касса',login:'Войти',logout:'Выйти',profile:'Профиль',cart:'Корзина',add:'В корзину',ingr:'Состав',sauces:'Соусы',extras:'Добавки',syr:'Сироп',sugl:'Сахар',no:'без',nm:'обычно',x2:'двойной',nosyr:'без сиропа',nosug:'без сахара',sug:'сахар',wo:'без',spoon:'ложки',tot:'Итого',empty:'Корзина пуста',emptyH:'Добавьте что-нибудь из меню',notePh:'Пожелание повару (до 20 символов)',timeL:'Время самовывоза (необязательно)',timeN:'Оплата на кассе при получении.',place:'Оформить',ups:'Добавьте напиток',from:'от',gone:'закончилось',stp:'Закончилось',jel_btn:'Jel POS',jel_note:'Цены меняются в Jel POS',jel_hint:'Стоп-лист - в Jel POS на вашей станции',jel_open:'Открыть Jel POS',loadfail:'Не удалось загрузить меню',stop:'Стоп-лист',back:'Вернуть',endd:'Закончилось',reg:'Регистрация',signin:'Вход',name:'Имя',pw:'Пароль (мин. 6 символов)',doreg:'Зарегистрироваться',haveacc:'Уже есть аккаунт? Войти',noacc:'Нет аккаунта? Зарегистрироваться',mail:'Проверь почту: отправили письмо для подтверждения',okord:'Заказ принят. Оплата на кассе при получении.',err:'Ошибка',myord:'Заказы',loginSee:'Войдите, чтобы видеть заказы.',noord:'Заказов пока нет',pasttime:'Выберите время позже, чем сейчас.',changed:'Меню изменилось: часть позиций убрана или изменена. Проверьте корзину.',added:'Добавлено в корзину',offline:'Нет связи - показано сохранённое меню',hist:'История',done:'Готово',por1:'1 порция',por15:'1,5 порции',por2:'2 порции',freeW:'бесплатно',notel:'Пожелание',at:'к',retry:'Повторить',
 s_new:'Принят',s_cooking:'Готовится',s_ready:'Готов - забирайте',s_done:'Выдан',s_cancelled:'Отменён',b_cooking:'Готовится',b_ready:'Готов',b_done:'Выдан',b_cancelled:'Отмена',
-c_dn:'донер',c_cf:'кофе',c_tea:'чай',c_lem:'лимонады',c_tk:'чайники',sub_w:'в лаваше, батоне и лепёшке',sub_p:'на тарелке',
+c_dn:'донер',c_cb:'комбо',c_cf:'кофе',c_tea:'чай',c_lem:'лимонады',c_tk:'чайники',sub_w:'в лаваше, батоне и лепёшке',sub_p:'на тарелке',
 ban_ready:'Заказ №{n} готов - забирайте',
 fc_rule:'После 7 выданных заказов - кофе бесплатно. Войдите, чтобы копить.',fc_prog:'Выдано заказов: {n} · до бесплатного кофе: {k}',fc_have:'У вас бесплатный кофе: {n}. Выберите его в корзине.',fc_use:'Бесплатный кофе',fc_on:'Бесплатный кофе применён - отменить',
 tabOrd:'Заказы',tabStop:'Стоп-лист',tabMenu:'Меню и цены',save:'Сохранить',saved:'Сохранено',price:'Цена, ₸',opts:'Добавки',nameL:'Название',noRights:'Не сохранено: нет прав (нужна роль admin).',badNum:'Цены должны быть целыми числами от 0.',badName:'Названия на всех трёх языках обязательны.',medit:'Редактирование меню. Названия и фото меняются сразу для всех гостей.',
 photo:'Фото',upl:'Загрузить фото',delph:'Убрать фото',uploading:'Загружаю фото…',uplFail:'Фото не загружено',photoSaved:'Фото обновлено',lng:'Язык',inst:'Установить на телефон',instIos:'Чтобы поставить на экран: «Поделиться» → «На экран Домой».',acct:'Аккаунт'},
 kk:{menu:'Мәзір',orders:'Тапсырыстар',kas:'Касса',login:'Кіру',logout:'Шығу',profile:'Профиль',cart:'Себет',add:'Себетке',ingr:'Құрамы',sauces:'Тұздықтар',extras:'Қосымша',syr:'Сироп',sugl:'Қант',no:'жоқ',nm:'қалыпты',x2:'қос',nosyr:'сиропсыз',nosug:'қантсыз',sug:'қант',wo:'жоқ',spoon:'қасық',tot:'Барлығы',empty:'Себет бос',emptyH:'Мәзірден бірдеңе қосыңыз',notePh:'Аспазға тілек (20 таңбаға дейін)',timeL:'Алып кету уақыты (міндетті емес)',timeN:'Төлем кассада алғанда.',place:'Рәсімдеу',ups:'Сусын қосыңыз',from:'бастап',gone:'таусылды',stp:'Таусылды',jel_btn:'Jel POS',jel_note:'Бағалар Jel POS-та өзгереді',jel_hint:'Стоп-тізім - Jel POS-тағы өз станцияңызда',jel_open:'Jel POS ашу',loadfail:'Мәзірді жүктеу мүмкін болмады',stop:'Стоп-тізім',back:'Қайтару',endd:'Таусылды',reg:'Тіркелу',signin:'Кіру',name:'Аты',pw:'Құпиясөз (кемінде 6 таңба)',doreg:'Тіркелу',haveacc:'Аккаунт бар ма? Кіру',noacc:'Аккаунт жоқ па? Тіркелу',mail:'Поштаңызды тексеріңіз: растау хаты жіберілді',okord:'Тапсырыс қабылданды. Төлем кассада алғанда.',err:'Қате',myord:'Тапсырыстар',loginSee:'Тапсырыстарды көру үшін кіріңіз.',noord:'Әзірге тапсырыс жоқ',pasttime:'Қазіргіден кейінгі уақытты таңдаңыз.',changed:'Мәзір өзгерді: кейбір позициялар өшірілді немесе өзгерді. Себетті тексеріңіз.',added:'Себетке қосылды',offline:'Байланыс жоқ - сақталған мәзір көрсетілді',hist:'Тарих',done:'Дайын',por1:'1 порция',por15:'1,5 порция',por2:'2 порция',freeW:'тегін',notel:'Тілек',at:'сағ.',retry:'Қайталау',
 s_new:'Қабылданды',s_cooking:'Дайындалуда',s_ready:'Дайын - алыңыз',s_done:'Берілді',s_cancelled:'Бас тартылды',b_cooking:'Дайындалуда',b_ready:'Дайын',b_done:'Берілді',b_cancelled:'Бас тарту',
-c_dn:'донер',c_cf:'кофе',c_tea:'шай',c_lem:'лимонадтар',c_tk:'шәйнектер',sub_w:'лаваш, батон және нанда',sub_p:'тәрелкеде',
+c_dn:'донер',c_cb:'комбо',c_cf:'кофе',c_tea:'шай',c_lem:'лимонадтар',c_tk:'шәйнектер',sub_w:'лаваш, батон және нанда',sub_p:'тәрелкеде',
 ban_ready:'№{n} тапсырыс дайын - алыңыз',
 fc_rule:'7 берілген тапсырыстан кейін - кофе тегін. Жинау үшін кіріңіз.',fc_prog:'Берілген тапсырыс: {n} · тегін кофеге дейін: {k}',fc_have:'Сізде тегін кофе бар: {n}. Оны себеттен таңдаңыз.',fc_use:'Тегін кофе',fc_on:'Тегін кофе қолданылды - болдырмау',
 tabOrd:'Тапсырыстар',tabStop:'Стоп-тізім',tabMenu:'Мәзір және бағалар',save:'Сақтау',saved:'Сақталды',price:'Бағасы, ₸',opts:'Қосымшалар',nameL:'Атауы',noRights:'Сақталмады: құқық жоқ (admin рөлі керек).',badNum:'Бағалар 0-ден бастап бүтін сан болуы керек.',badName:'Үш тілдегі атаулар міндетті.',medit:'Мәзірді өңдеу. Атаулар мен суреттер барлық қонаққа бірден өзгереді.',
 photo:'Сурет',upl:'Сурет жүктеу',delph:'Суретті алып тастау',uploading:'Сурет жүктелуде…',uplFail:'Сурет жүктелмеді',photoSaved:'Сурет жаңартылды',lng:'Тіл',inst:'Телефонға орнату',instIos:'Экранға қою үшін: «Бөлісу» → «Басты экранға».',acct:'Аккаунт'},
 en:{menu:'Menu',orders:'Orders',kas:'Till',login:'Log in',logout:'Log out',profile:'Profile',cart:'Cart',add:'Add to cart',ingr:'Ingredients',sauces:'Sauces',extras:'Extras',syr:'Syrup',sugl:'Sugar',no:'no',nm:'regular',x2:'double',nosyr:'no syrup',nosug:'no sugar',sug:'sugar',wo:'no',spoon:'spoons',tot:'Total',empty:'Cart is empty',emptyH:'Add something from the menu',notePh:'Note for the cook (max 20 chars)',timeL:'Pickup time (optional)',timeN:'Pay at the till on pickup.',place:'Place order',ups:'Add a drink',from:'from',gone:'sold out',stp:'Sold out',jel_btn:'Jel POS',jel_note:'Prices are changed in Jel POS',jel_hint:'Stop list is in Jel POS at your station',jel_open:'Open Jel POS',loadfail:'Could not load the menu',stop:'Stop list',back:'Restore',endd:'Sold out',reg:'Sign up',signin:'Log in',name:'Name',pw:'Password (min 6 characters)',doreg:'Sign up',haveacc:'Have an account? Log in',noacc:'No account? Sign up',mail:'Check your email: we sent a confirmation link',okord:'Order placed. Pay at the till on pickup.',err:'Error',myord:'Orders',loginSee:'Log in to see your orders.',noord:'No orders yet',pasttime:'Pick a time later than now.',changed:'The menu changed: some items were removed or updated. Please check your cart.',added:'Added to cart',offline:'Offline - showing the saved menu',hist:'History',done:'Done',por1:'1 portion',por15:'1.5 portions',por2:'2 portions',freeW:'free',notel:'Note',at:'at',retry:'Retry',
 s_new:'Received',s_cooking:'Preparing',s_ready:'Ready - come pick it up',s_done:'Picked up',s_cancelled:'Cancelled',b_cooking:'Preparing',b_ready:'Ready',b_done:'Picked up',b_cancelled:'Cancel',
-c_dn:'doner',c_cf:'coffee',c_tea:'tea',c_lem:'lemonades',c_tk:'teapots',sub_w:'wraps, baguettes & flatbread',sub_p:'on a plate',
+c_dn:'doner',c_cb:'combos',c_cf:'coffee',c_tea:'tea',c_lem:'lemonades',c_tk:'teapots',sub_w:'wraps, baguettes & flatbread',sub_p:'on a plate',
 ban_ready:'Order #{n} is ready - come pick it up',
 fc_rule:'A free coffee after 7 picked-up orders. Log in to collect.',fc_prog:'Picked-up orders: {n} · until a free coffee: {k}',fc_have:'You have a free coffee: {n}. Pick it in your cart.',fc_use:'Free coffee',fc_on:'Free coffee applied - remove',
 tabOrd:'Orders',tabStop:'Stop list',tabMenu:'Menu & prices',save:'Save',saved:'Saved',price:'Price, ₸',opts:'Extras',nameL:'Name',noRights:'Not saved: no permission (admin role required).',badNum:'Prices must be whole numbers from 0.',badName:'Names in all three languages are required.',medit:'Menu editing. Names and photos change for all guests immediately.',
@@ -2018,8 +2018,8 @@ const lineName=(l,L=S.L)=>nm(itemOf(l.id).name,L);
 // ---------- фото: image_url → локальный img/<id>.webp → эмодзи ----------
 // Ключ фото/видео: data.media (выбирается в админке, 'none' - рисунок), иначе свой id, если для него есть файлы. Фото media/p/<ключ>.webp (+ .s.webp),
 // видео: старые ключи (MEDIA) - media/v/<ключ>.mp4, новые (MEDIA2: будущее меню и варианты) - media/v/v_<ключ>.mp4; постер - то же имя с .webp.
-const MEDIA=new Set('bw cp lav bat krc am es fw la ra lmo lbz lmm llb lpe tg to tb ta tc tk1 tk2 isk pl gl krs pn spd btd'.split(' ')),
- MPHO=new Set('spd btd'.split(' ')),  // только фото, видео для них нет
+const MEDIA=new Set('bw cp lav bat krc am es fw la ra lmo lbz lmm llb lpe tg to tb ta tc tk1 tk2 isk pl gl krs pn spd btd tk3 cbo'.split(' ')),
+ MPHO=new Set(),  // только фото, видео для них нет
  MEDIA2=new Set('lhm pd_ch pd_mt pd_mx pz_mg pz_sj pz_ck pz_4c bg_bf bg_ck bg_mx kasha menemen eggs kahvalti simit borek bliny lav_bf lav_ck la_ice tea_pot'.split(' ')),
  medOk=k=>MEDIA.has(k)||MEDIA2.has(k),
  medKey=it=>{if(!it||it.image_url||(it.data&&it.data.pack&&!MEDIA.has(it.id)))return '';const m=it.data&&it.data.media;if(m)return typeof m=='string'&&medOk(m)?m:'';return MEDIA.has(it.id)?it.id:''},
@@ -2033,10 +2033,10 @@ function imgOk(im){const p=im.parentNode;im.classList.add('ld');p.classList.add(
  if(p.classList.contains('ph')&&p.closest('#app')){const a=p.querySelector(':scope>.phe');if(a&&a.firstChild)a.replaceChildren()}}  // фото в ленте загрузилось - рисунок под ним больше не нужен (он запасной, на случай если фото не загрузится): убираем его узлы, чтобы страница была легче
 function imgErr(im){const it=itemOf(im.dataset.id),loc=`img/${im.dataset.id}.webp`;if(it&&it.image_url&&!im.dataset.f){im.dataset.f=1;im.src=loc}else{im.parentNode.classList.add('noimg');im.remove()}}
 // ---------- группы выбора ----------
-const GRPS=['spc','tmp','milk','cup'],MGRPS=['hlth','top'];
-Object.assign(T.ru,{c_kt:'вторые блюда',g_spc:'Острота',g_tmp:'Температура',g_milk:'Молоко',g_cup:'Стакан',g_hlth:'Полезные добавки',g_top:'Посыпки',maxN:'макс. {n}',hero_t:'кофе без очереди',hero_s:'закажи в приложении - заберёшь готовым',hero_b:'выбрать кофе',dsk_t:'Degirmen Navoi',dsk_s:'Приложение сделано для телефона. Наведи камеру на код - и заказывай с телефона.',dsk_f:'открыть на весь экран'});
-Object.assign(T.kk,{c_kt:'екінші тағамдар',g_spc:'Ащылығы',g_tmp:'Температура',g_milk:'Сүт',g_cup:'Ыдыс',g_hlth:'Пайдалы қоспалар',g_top:'Себпелер',maxN:'макс. {n}',hero_t:'кезексіз кофе',hero_s:'қосымшада тапсырыс бер - дайын күйінде алып кет',hero_b:'кофе таңдау',dsk_t:'Degirmen Navoi',dsk_s:'Қосымша телефонға арналған. Кодқа камераны бағыттап, телефоннан тапсырыс бер.',dsk_f:'толық экранда ашу'});
-Object.assign(T.en,{c_kt:'mains',g_spc:'Spiciness',g_tmp:'Temperature',g_milk:'Milk',g_cup:'Cup',g_hlth:'Healthy add-ons',g_top:'Toppings',maxN:'max {n}',hero_t:'coffee, no queue',hero_s:'order in the app, pick it up ready',hero_b:'choose coffee',dsk_t:'Degirmen Navoi',dsk_s:'The app is made for phones. Point your camera at the code and order from your phone.',dsk_f:'open full screen'});
+const GRPS=['drk','spc','tmp','milk','cup'],MGRPS=['hlth','top'];
+Object.assign(T.ru,{c_kt:'вторые блюда',g_drk:'Напиток',g_spc:'Острота',g_tmp:'Температура',g_milk:'Молоко',g_cup:'Стакан',g_hlth:'Полезные добавки',g_top:'Посыпки',maxN:'макс. {n}',hero_t:'кофе без очереди',hero_s:'закажи в приложении - заберёшь готовым',hero_b:'выбрать кофе',dsk_t:'Degirmen Navoi',dsk_s:'Приложение сделано для телефона. Наведи камеру на код - и заказывай с телефона.',dsk_f:'открыть на весь экран'});
+Object.assign(T.kk,{c_kt:'екінші тағамдар',g_drk:'Сусын',g_spc:'Ащылығы',g_tmp:'Температура',g_milk:'Сүт',g_cup:'Ыдыс',g_hlth:'Пайдалы қоспалар',g_top:'Себпелер',maxN:'макс. {n}',hero_t:'кезексіз кофе',hero_s:'қосымшада тапсырыс бер - дайын күйінде алып кет',hero_b:'кофе таңдау',dsk_t:'Degirmen Navoi',dsk_s:'Қосымша телефонға арналған. Кодқа камераны бағыттап, телефоннан тапсырыс бер.',dsk_f:'толық экранда ашу'});
+Object.assign(T.en,{c_kt:'mains',g_drk:'Drink',g_spc:'Spiciness',g_tmp:'Temperature',g_milk:'Milk',g_cup:'Cup',g_hlth:'Healthy add-ons',g_top:'Toppings',maxN:'max {n}',hero_t:'coffee, no queue',hero_s:'order in the app, pick it up ready',hero_b:'choose coffee',dsk_t:'Degirmen Navoi',dsk_s:'The app is made for phones. Point your camera at the code and order from your phone.',dsk_f:'open full screen'});
 Object.assign(FL,{h:{ru:'горячий',kk:'ыстық',en:'hot'},ic:{ru:'айс',kk:'айс',en:'iced'}});
 const grpOps=(it,g,s)=>ops(it).filter(o=>o.grp==g);
 const grpDef=(it,g)=>S.opts.filter(o=>o.grp==g&&o.categories.includes(it.category)).sort((a,b)=>a.sort-b.sort)[0];
@@ -2045,7 +2045,7 @@ const cnt=(s,id)=>s?s.o.filter(x=>x==id).length:0,has=(s,id)=>cnt(s,id)>0;
 function pg_(g,id){const s=S.sel,it=itemOf(s.id);s.o=s.o.filter(x=>optOf(x)?.grp!=g);if(id!=grpDef(it,g)?.id)s.o.push(id);vib();prod()}
 function pm_(id){const s=S.sel,o=optOf(id),n=cnt(s,id),mx=o?.mx||1;s.o=s.o.filter(x=>x!=id);if(n<mx)for(let i=0;i<=n;i++)s.o.push(id);vib();prod()}
 const vib=()=>{try{navigator.vibrate&&navigator.vibrate(8)}catch{}};
-const GI={t0:'<path d="M5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2 2 0 0 1 0 4H16"/><path d="M10.5 3.5c-1 1.2 1 2 0 3.5"/>',
+const GI={dc:'<path d="M7 7h10l-1.2 13H8.200z"/><path d="M12 7l1.500-4H16"/><path d="M7.600 12h8.800"/>',df:'<path d="M7 7h10l-1.2 13H8.200z"/><path d="M12 7l1.500-4H16"/><path d="M7.600 12h8.800"/>',ds:'<path d="M7 7h10l-1.2 13H8.200z"/><path d="M12 7l1.500-4H16"/><path d="M7.600 12h8.800"/>',dt:'<path d="M7 7h10l-1.2 13H8.200z"/><path d="M12 7l1.500-4H16"/><path d="M7.600 12h8.800"/>',da:'<path d="M7 7h10l-1.2 13H8.200z"/><path d="M12 7l1.500-4H16"/><path d="M7.600 12h8.800"/>',t0:'<path d="M5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2 2 0 0 1 0 4H16"/><path d="M10.5 3.5c-1 1.2 1 2 0 3.5"/>',
 t1:'<path d="M5 10h11v4a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5z"/><path d="M16 11h1.5a2 2 0 0 1 0 4H16"/><path d="M7.5 3.5c-1 1.2 1 2 0 3.5M10.5 2.5c-1 1.2 1 2 0 3.5M13.5 3.5c-1 1.2 1 2 0 3.5"/>',
 m0:'<path d="M8 3h8v3l2 3v12H6V9l2-3z"/><path d="M6 12h12"/>',ml:'<path d="M8 3h8v3l2 3v12H6V9l2-3z"/><path d="M4 4l16 16"/>',
 ma:'<path d="M12 3c4 3 6 7 5 11s-4 7-5 7-4-3-5-7 1-8 5-11z"/><path d="M12 7v10"/>',mc:'<circle cx="12" cy="13" r="7"/><path d="M9 11.5h.01M12 10.5h.01M15 11.5h.01"/>',
@@ -4113,7 +4113,7 @@ function apPinM(){shw(`<div class="nxsh"><h3>Выход из киоска</h3><p
 async function apPinGo(){const v=$('appin').value.trim();const{data,error}=await sb.rpc('kiosk_pin_ok',{p_pin:v});if(error||!data){$('appe').textContent=/pin:locked/.test(error?.message||'')?'Слишком много попыток. Подождите 10 минут.':'Неверный PIN';return}cp(true);LS.set('dn_mode','');AP.want=null;await sb.auth.signOut();location.reload()}
 
 // ================= ЭКРАН КУХНИ =================
-const ST_OF=c=>c=='dn'?'dn':c=='kt'?'kt':'bar';
+const ST_OF=c=>c=='dn'||c=='cb'?'dn':c=='kt'?'kt':'bar';
 const KST=[['all','Все'],['dn','Донер'],['kt','Кухня'],['bar','Бар']];
 const almNowD=()=>new Date(Date.now()+5*3600e3).toISOString().slice(0,10),almD=s=>new Date(Date.parse(s)+5*3600e3).toISOString().slice(0,10);
 const mmss=sec=>{sec=Math.max(0,Math.floor(sec));const m=Math.floor(sec/60),s=sec%60;return m>=60?`${Math.floor(m/60)}:${String(m%60).padStart(2,'0')}:${String(s).padStart(2,'0')}`:`${m}:${String(s).padStart(2,'0')}`};
@@ -5324,7 +5324,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .qrov .big{font-size:72px;line-height:1;margin-bottom:8px}
 </style>`);
 let _qrLib=null;
-function qrLib(){return _qrLib||(_qrLib=new Promise((ok,bad)=>{if(window.qrcode)return ok();const s=document.createElement('script');s.src='https://cdn.jsdelivr.net/npm/qrcode-generator@1.4.4/qrcode.min.js';s.onload=ok;s.onerror=()=>{_qrLib=null;bad()};document.head.appendChild(s)}))}
+function qrLib(){return _qrLib||(_qrLib=new Promise((ok,bad)=>{if(window.qrcode)return ok();const s=document.createElement('script');s.src='/app/lib/qrcode.js';s.onload=ok;s.onerror=()=>{_qrLib=null;bad()};document.head.appendChild(s)}))}
 const QRS={id:null,t:null,end:0};
 function qrClose(){clearTimeout(QRS.t);QRS.id=null;$('qrov')?.remove()}
 function qrView(h){let o=$('qrov');if(!o){document.body.insertAdjacentHTML('beforeend','<div class="qrov" id="qrov"></div>');o=$('qrov')}o.innerHTML=h}
@@ -5606,7 +5606,7 @@ try{localStorage.removeItem('dn_theme')}catch{}
 {const _x=scr;scr=function(){const r=_x.apply(this,arguments);thApply();return r}}
 // ---------- витрина v2: карточка товара на весь экран, фото «растворяется» в фоне; карточки меню в цвет студийного фона ----------
 // Цвет фона снят с самих файлов (низ кадра, 6% высоты): первые 6 знаков - фото media/p, вторые - первый кадр видео media/v.
-const SAND={spd:'dfc29fdfc29f',btd:'dfc29fdfc29f',am:'e4c39dd9b997',bat:'e3c198d3b591',cp:'dec19fd1b597',es:'e2c8aad5bca2',fw:'ddc1a3ceb399',gl:'e0c09cd0b291',isk:'ddbe9ed0b397',krc:'e1c09bd3b492',krs:'e5c39fd7b896',la:'d7ba99c9ad8f',lav:'ecceaadec2a1',lbz:'ecd3b7dfc6ad',llb:'ecdabee3d1b9',lmm:'efd0abe1c3a2',lmo:'ebd1afdec3a5',lpe:'e8cfafd9c0a3',pl:'d6ba9cc6ac92',pn:'e0c2a0cfb396',ra:'e5c7a3d7ba9a',ta:'e6cdb1d9c1a9',tb:'c7a280bd9a7b',tc:'e3c6a1d5ba9a',tg:'e8d0b1dbc4a9',tk1:'e6c8a4d7bc9b',tk2:'e6cca9d9c0a1',to:'e8c7a1d9ba99',
+const SAND={spd:'ecceaaeacca9',btd:'ecceaaebcca8',tk3:'e1c5a2dfc3a0',cbo:'ebcdaae9cba8',am:'e4c39dd9b997',bat:'e3c198d3b591',cp:'dec19fd1b597',es:'e2c8aad5bca2',fw:'ddc1a3ceb399',gl:'e0c09cd0b291',isk:'ddbe9ed0b397',krc:'e1c09bd3b492',krs:'e5c39fd7b896',la:'d7ba99c9ad8f',lav:'ecceaadec2a1',lbz:'ecd3b7dfc6ad',llb:'ecdabee3d1b9',lmm:'efd0abe1c3a2',lmo:'ebd1afdec3a5',lpe:'e8cfafd9c0a3',pl:'d6ba9cc6ac92',pn:'e0c2a0cfb396',ra:'e5c7a3d7ba9a',ta:'e6cdb1d9c1a9',tb:'c7a280bd9a7b',tc:'e3c6a1d5ba9a',tg:'e8d0b1dbc4a9',tk1:'e6c8a4d7bc9b',tk2:'e6cca9d9c0a1',to:'e8c7a1d9ba99',
  lhm:'d6b798c2a68c',pd_ch:'d2b290c1a387',pd_mt:'dbbf9fcdb397',pd_mx:'dbbb98c9ac8f',pz_mg:'d7b38ec6a686',pz_sj:'dbc1a6ceb59d',pz_ck:'d6b592c5a789',pz_4c:'d5b38fc7a889',bg_bf:'e6caa9d9bfa1',bg_ck:'e4c8a7d2ba9e',bg_mx:'e5c8a6d8bea0',
  kasha:'e1c3a2d3b697',menemen:'debd9acfb092',eggs:'d8b896c7a78a',kahvalti:'debc99ceae90',simit:'e0be97d2b291',borek:'d9b999c9ab90',bliny:'dcb996caa88a',lav_bf:'e6c29cd7b695',lav_ck:'e7c295d7b48d',la_ice:'e0c6a8d2b99e',tea_pot:'e6c7a7d6ba9e'};
 function sandK(k,v){const c=k&&SAND[k];return c?'#'+(v?c.slice(6):c.slice(0,6)):''}
@@ -5862,11 +5862,13 @@ html.nomotion .circ.hv>.hvb{animation:none}
  const chk=()=>document.querySelectorAll('#m video.hvv:not(.on)').forEach(v=>{if(v.readyState>=2)v.classList.add('on')});  // кадр мог прийти до вставки в страницу
  {const _p=hvPlay;hvPlay=function(){const r=_p.apply(this,arguments);chk();setTimeout(chk,400);return r}}}
 // ---------- планшеты для гостей на точке (31.12.2026) ----------
-// Оплата только на кассе (QR Halyk вернуть: KQR=true), номер с буквой П - как на телевизоре Jel TV и на чеке, имя не спрашиваем: в прошивке планшетов нет русской клавиатуры.
-const KQR=false,kNum=id=>'П'+id;
-Object.assign(T.ru,{k_sub:'без очереди - выберите, оплатите на кассе, заберите по номеру',k_paynow:'Назовите номер на кассе и оплатите',k_wait:'Когда заказ будет готов, номер появится на экране в зале'});
-Object.assign(T.kk,{k_sub:'кезексіз - таңдаңыз, кассада төлеңіз, нөмір бойынша алыңыз',k_paynow:'Кассада нөміріңізді айтып, төлеңіз',k_wait:'Тапсырыс дайын болғанда нөмір залдағы экранда шығады'});
-Object.assign(T.en,{k_sub:'no queue - choose, pay at the counter, pick up by number',k_paynow:'Tell your number at the counter and pay',k_wait:'When your order is ready, the number appears on the screen in the hall'});
+// Оплата только безналом: QR Halyk (решение владельца 31.12.2026). Вернуть оплату на кассе: KQR=false.
+// Номер с буквой П - как на телевизоре Jel TV и на чеке. Имя не спрашиваем: в прошивке планшетов нет русской клавиатуры.
+const KQR=true,kNum=id=>'П'+id,KQT=180;  // KQT - сколько секунд QR висит на экране
+Object.assign(T.ru,{k_sub:'без очереди - выберите, оплатите по QR, заберите по номеру',k_pay:'Оплата по QR с телефона, без наличных',k_go:'К оплате',k_paynow:'Оплачено',k_wait:'Готовим ваш заказ. Когда будет готов, номер появится на экране в зале',qr_err:'Не получилось показать QR. Попробуйте ещё раз или закажите на кассе',qr_left:'QR действует ещё {n}',qr_busy:'Оплата уже идёт. Подтвердите её в телефоне',
+ kc_t:'Подключите планшет',kc_s:'Код даёт владелец: Панель Jel, значок планшета вверху, «Киоск: получить код»',kc_w:'Подключаю...',kc_e:'Нет связи. Проверьте Wi-Fi и попробуйте ещё раз'});
+Object.assign(T.kk,{k_sub:'кезексіз - таңдаңыз, QR арқылы төлеңіз, нөмір бойынша алыңыз',k_pay:'Телефоннан QR арқылы төлем, қолма-қол ақшасыз',k_go:'Төлемге',k_paynow:'Төленді',k_wait:'Тапсырысыңызды дайындап жатырмыз. Дайын болғанда нөмір залдағы экранда шығады',qr_err:'QR көрсету мүмкін болмады. Қайталап көріңіз немесе кассада тапсырыс беріңіз',qr_left:'QR әлі {n} жарамды',qr_busy:'Төлем жүріп жатыр. Телефонда растаңыз'});
+Object.assign(T.en,{k_sub:'no queue - choose, pay by QR, pick up by number',k_pay:'Pay by QR from your phone, no cash',k_go:'Go to payment',k_paynow:'Paid',k_wait:'We are preparing your order. When it is ready, the number appears on the screen in the hall',qr_err:'Could not show the QR. Try again or order at the counter',qr_left:'QR is valid for {n} more',qr_busy:'The payment is in progress. Confirm it on your phone'});
 document.head.insertAdjacentHTML('beforeend',`<style>
 .karts img{width:100%;height:100%;object-fit:cover}
 html.ap-kiosk .katt{background:radial-gradient(120% 80% at 50% 30%,#fbf3e7 0%,#f1e2cd 55%,#e6cfb2 100%);color:#2a1d15}
@@ -5887,13 +5889,48 @@ html.ap-kiosk .kdin,html.ap-kiosk .kwin{box-shadow:0 30px 80px rgba(70,40,15,.35
 @media(min-width:700px){html.ap-kiosk body{background:#f1e2cd}html.ap-kiosk .scr{box-shadow:0 0 0 100vmax rgba(70,45,25,.35)}}
 html.ap-kiosk .kcart .qty button{width:52px;height:52px;font-size:24px}
 html.ap-kiosk .ftr .main{min-height:64px;font-size:20px}
+html.ap-kiosk .qrov{background:#f6ecdd;color:#2a1d15;z-index:9999}
+html.ap-kiosk .qrov h2{font-size:44px}html.ap-kiosk .qrov .sub{font-size:22px;color:#7d6450;max-width:560px}
+html.ap-kiosk .qrov .qbox{width:min(64vw,54vh);padding:26px;border-radius:34px;box-shadow:0 24px 60px rgba(90,55,25,.18)}
+html.ap-kiosk .qrov .sum{font-size:52px;margin-top:24px}html.ap-kiosk .qrov .no{font-size:22px}
+html.ap-kiosk .qrov .st{color:#b8432c;font-size:22px}html.ap-kiosk .qrov .bt button{height:64px;font-size:20px;background:#fffaf2;border:1px solid #dcc4a4;color:#2a1d15}html.ap-kiosk .qrov .bt button.m{background:#b8432c;color:#fff}
+.kcode{position:fixed;inset:0;z-index:9990;background:#f6ecdd;color:#2a1d15;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;padding:24px;font-family:var(--f)}
+.kcode h1{font:800 40px/1.15 var(--f);margin:0 0 10px}.kcode p{font-size:19px;color:#7d6450;max-width:520px;margin:0 0 26px}
+.kcode .kcd{font:800 52px/1 var(--f);letter-spacing:8px;min-height:56px}.kcode .kcm{min-height:28px;margin:14px 0;font-size:18px;color:#b8432c;max-width:520px}
+.kcode .kck{display:grid;grid-template-columns:repeat(3,108px);gap:14px}.kcode .kck button{height:80px;border:1px solid #dcc4a4;border-radius:24px;background:#fffaf2;color:#2a1d15;font:700 30px var(--f)}
 @media(orientation:portrait) and (min-width:600px){.karts span{width:30vw;height:30vw}.katt h1{font-size:8vw}.katt p{font-size:3.2vw;max-width:80vw}.klang button{font-size:22px;padding:16px 28px}}
 </style>`);
-{const _c=cart;cart=function(){if(isKiosk()&&!KQR)S.pm='cash';_c();if(!isKiosk())return;
-  if(!KQR)$('pmw')?.remove();
+{const _c=cart;cart=function(){if(isKiosk())S.pm=KQR?'online':'cash';_c();if(!isKiosk())return;$('pmw')?.remove();
   for(const id of ['kn','nt']){const x=$(id);if(x){x.previousElementSibling?.classList.contains('lab')&&x.previousElementSibling.remove();x.remove()}}
-  const kn=document.querySelector('.kpaynote span');if(kn&&!KQR)kn.textContent=t('k_pay')}}
-{const _p=place;place=function(){if(isKiosk()&&!KQR)S.pm='cash';return _p()}}
+  const kn=document.querySelector('.kpaynote span');if(kn)kn.textContent=t('k_pay')}}
+{const _p=place;place=function(){if(isKiosk())S.pm=KQR?'online':'cash';return _p()}}
+// QR на планшете: крупно, номер «П91», через KQT секунд экран свободен для следующего гостя.
+// Заказ при этом не отменяем: если гость успел оплатить в последний момент, банк сообщит серверу и заказ уйдёт в кассу.
+{const _s=qrStart;qrStart=async function(id,total){if(!isKiosk())return _s(id,total);QRS.tot=total||QRS.tot;QRS.go=0;await _s(id,total);
+  if(QRS.id!=id)return;QRS.go=Date.now()+KQT*1000;const no=document.querySelector('#qrov .no');if(no)no.innerHTML=`${t('ord_n')} ${kNum(id)}<br><small id="qrl"></small>`;qrLeft()}}
+function qrLeft(){const x=$('qrl'),n=Math.max(0,Math.ceil((QRS.go-Date.now())/1000));if(x)x.textContent=t('qr_left',S.L,{n:Math.floor(n/60)+':'+String(n%60).padStart(2,'0')})}
+const qrState=async id=>{try{return (await sb.functions.invoke('epay',{body:{op:'qrstatus',order_id:id}})).data||{}}catch{return {}}};
+{const _d=qrDone;qrDone=function(id){if(!isKiosk())return _d(id);qrClose();AP.att=false;AP.warn=0;AP.last=Date.now();AP.done={id,total:QRS.tot||0,name:''};AP.doneT=Date.now()+25000;S._h=null;render();kioskLayer()}}
+{const _c=qrCancel;qrCancel=async function(id){if(!isKiosk())return _c(id);const q=await qrState(id);
+  if(q.pay=='paid'){qrDone(id);return}if(q.qr=='SCANNED'||q.qr=='BLOCKED'){toast(t('qr_busy'),1);return}
+  await _c(id);kioskReset()}}
+{const _i=kioskIdle;let chk=0;kioskIdle=function(){if(!$('qrov'))return _i();AP.last=Date.now();AP.warn=0;
+  if(!QRS.id||!QRS.go){QRS.er=QRS.er||Date.now();if(Date.now()-QRS.er>45000){QRS.er=0;qrClose();kioskReset()}return}
+  QRS.er=0;qrLeft();if(Date.now()<QRS.go||chk)return;chk=1;const id=QRS.id;
+  qrState(id).then(q=>{chk=0;if(QRS.id!=id)return;if(q.pay=='paid')qrDone(id);else if(q.qr=='SCANNED'||q.qr=='BLOCKED')QRS.go=Date.now()+60000;else{qrClose();kioskReset()}})}}
+// подключение планшета одноразовым кодом из панели владельца (pos: jel-link, миграция 0121)
+const KC={v:'',m:'',b:0},KC_URL='https://ljfecyyghnjqhwoazcao.supabase.co/functions/v1/jel-link';
+let kcGo=0;setTimeout(()=>{kcGo=1;try{apSync()}catch{}},3500);  // сразу после открытия вход ещё читается из памяти - экран кода не мигает
+const kcOn=()=>kcGo&&AP.want=='kiosk'&&!S.me;
+function kcHtml(){const d=(KC.v+'········').slice(0,8);return `<div class="kcode"><h1>${t('kc_t','ru')}</h1><p>${t('kc_s','ru')}</p><div class="kcd">${d.slice(0,4)} ${d.slice(4)}</div><div class="kcm">${e(KC.m)}</div><div class="kck">${[1,2,3,4,5,6,7,8,9,'',0,'⌫'].map(k=>k===''?'<i></i>':`<button onclick="kcKey('${k}')">${k}</button>`).join('')}</div></div>`}
+function kcDraw(){if(kcOn()){const L=apLayer();L._h=null;L.innerHTML=kcHtml()}}
+async function kcKey(k){if(KC.b)return;KC.m='';KC.v=k=='⌫'?KC.v.slice(0,-1):(KC.v+k).slice(0,8);kcDraw();if(KC.v.length<8)return;
+  KC.b=1;KC.m=t('kc_w','ru');kcDraw();
+  try{const r=await fetch(KC_URL,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({code:KC.v,kind:'guest'})}),j=await r.json();
+    if(!j.ok)throw {t:j.error};const{error}=await sb.auth.setSession({access_token:j.access_token,refresh_token:j.refresh_token});if(error)throw error;KC.m=''}
+  catch(x){KC.m=x&&x.t||t('kc_e','ru')}
+  KC.v='';KC.b=0;kcDraw()}
+{const _a=apSync;apSync=function(){_a();kcDraw()}}
 {const _k=kioskLayer;kioskLayer=function(){_k();const n=document.querySelector('.kdn');if(n&&AP.done&&n.textContent!=kNum(AP.done.id))n.textContent=kNum(AP.done.id);
   if(AP.att)document.querySelectorAll('.karts span').forEach((el,i)=>{const k=['lav','cp','pl'][i];if(k&&!el.querySelector('img'))el.innerHTML=`<img src="/media/p/${k}.webp" alt="">`})}}
 
