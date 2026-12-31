@@ -1381,7 +1381,7 @@ html.motion :is(.prb,.morb,.abc,.thm button,.sseg button,.spd button,.nuch butto
 /* ============================================================
    СВЕТЛАЯ ТЕМА (html[data-theme=light]): кремовый фон, кофейный текст, терракота.
    Только экраны гостя: меню, карточка товара, корзина, заказы, профиль, вход, ИИ-помощник.
-   Касса, кухня, табло, киоск, финансы и админ-экраны принудительно тёмные (thEff в коде).
+   Касса, кухня, табло, финансы и админ-экраны принудительно тёмные (thEff в коде). Киоск светлый, как приложение (31.12.2026).
    ============================================================ */
 html[data-theme=light]{--bg:#f3eadc;--c:#fffaf2;--s1:#efe4d3;--s2:#e7dac6;--tx:#2a1d15;--mu:#6e5848;--off:#7d6958;--ac:#b8432c;--warm:#f1e6d5;--lt:#2a1d15;--dk:#fffaf2;
 --gold:#b07c2c;--gold2:#a8762a;--gold-t:#94621a;--line:rgba(42,29,21,.08);--line-g:rgba(168,118,42,.28);
@@ -5599,7 +5599,7 @@ function hvStop(){hvAll().forEach(v=>{try{v.pause()}catch{}})}
 document.addEventListener('visibilitychange',()=>{document.hidden?hvStop():hvPlay()});
 // ---------- тема: гости всегда в светлой (решение владельца); экраны персонала, кухни, табло и киоска всегда тёмные ----------
 const TH_CUST=new Set(['prod','cart','auth','prof','about','doc','ai','kb','kba','kbg','notif','game']);
-function thEff(){if((typeof apMode=='function'&&apMode())||AP.want||S.v=='kas'||(S.scr&&!TH_CUST.has(S.scr)))return 'dark';return 'light'}
+function thEff(){const ap=typeof apMode=='function'&&apMode()||AP.want;if((ap&&ap!='kiosk')||S.v=='kas'||(S.scr&&!TH_CUST.has(S.scr)))return 'dark';return 'light'}
 function thApply(){const R=document.documentElement,v=thEff();if(R.getAttribute('data-theme')!=v)R.setAttribute('data-theme',v);const m=document.querySelector('meta[name=theme-color]'),pm=document.querySelector('#m .scr.pm:not(.out)');if(m)m.content=pm?(v=='light'?pm.style.getPropertyValue('--sand')||'#dcbf9d':'#1c1410'):v=='light'?'#f3eadc':'#1a130f'}
 try{localStorage.removeItem('dn_theme')}catch{}
 {const _x=render;render=function(){const r=_x.apply(this,arguments);thApply();return r}}
@@ -5861,6 +5861,42 @@ html.nomotion .circ.hv>.hvb{animation:none}
  document.addEventListener('loadeddata',on,true);document.addEventListener('playing',on,true);
  const chk=()=>document.querySelectorAll('#m video.hvv:not(.on)').forEach(v=>{if(v.readyState>=2)v.classList.add('on')});  // кадр мог прийти до вставки в страницу
  {const _p=hvPlay;hvPlay=function(){const r=_p.apply(this,arguments);chk();setTimeout(chk,400);return r}}}
+// ---------- планшеты для гостей на точке (31.12.2026) ----------
+// Оплата только на кассе (QR Halyk вернуть: KQR=true), номер с буквой П - как на телевизоре Jel TV и на чеке, имя не спрашиваем: в прошивке планшетов нет русской клавиатуры.
+const KQR=false,kNum=id=>'П'+id;
+Object.assign(T.ru,{k_sub:'без очереди - выберите, оплатите на кассе, заберите по номеру',k_paynow:'Назовите номер на кассе и оплатите',k_wait:'Когда заказ будет готов, номер появится на экране в зале'});
+Object.assign(T.kk,{k_sub:'кезексіз - таңдаңыз, кассада төлеңіз, нөмір бойынша алыңыз',k_paynow:'Кассада нөміріңізді айтып, төлеңіз',k_wait:'Тапсырыс дайын болғанда нөмір залдағы экранда шығады'});
+Object.assign(T.en,{k_sub:'no queue - choose, pay at the counter, pick up by number',k_paynow:'Tell your number at the counter and pay',k_wait:'When your order is ready, the number appears on the screen in the hall'});
+document.head.insertAdjacentHTML('beforeend',`<style>
+.karts img{width:100%;height:100%;object-fit:cover}
+html.ap-kiosk .katt{background:radial-gradient(120% 80% at 50% 30%,#fbf3e7 0%,#f1e2cd 55%,#e6cfb2 100%);color:#2a1d15}
+html.ap-kiosk .katt .klogo b,html.ap-kiosk .katt h1{color:#2a1d15}
+html.ap-kiosk .katt p{color:#7d6450}
+html.ap-kiosk .katt .apmill{color:#b8432c}
+html.ap-kiosk .karts span{background:#ead6bb;box-shadow:0 18px 44px rgba(90,55,25,.22)}
+html.ap-kiosk .klang button{background:#fffaf2;color:#2a1d15;border-color:#dcc4a4}
+html.ap-kiosk .klang button.on{background:#2a1d15;color:#fff6ea}
+html.ap-kiosk .kpulse{border-color:#b8432c}
+html.ap-kiosk .kdone,html.ap-kiosk .kwarn{background:rgba(70,45,25,.5)}
+html.ap-kiosk .kdn{color:#b8432c;text-shadow:none}
+html.ap-kiosk .kpaynote,html.ap-kiosk .kdpay{background:#fffaf2;border:1px solid #dcc4a4;color:#2a1d15}
+html.ap-kiosk .kpaynote *,html.ap-kiosk .kdpay *{color:#2a1d15}
+html.ap-kiosk .kpaynote{font-size:18px}html.ap-kiosk .kdpay b{white-space:nowrap}
+html.ap-kiosk .kmill,html.ap-kiosk .kmill *{color:#b8432c}
+html.ap-kiosk .kdin,html.ap-kiosk .kwin{box-shadow:0 30px 80px rgba(70,40,15,.35)}
+@media(min-width:700px){html.ap-kiosk body{background:#f1e2cd}html.ap-kiosk .scr{box-shadow:0 0 0 100vmax rgba(70,45,25,.35)}}
+html.ap-kiosk .kcart .qty button{width:52px;height:52px;font-size:24px}
+html.ap-kiosk .ftr .main{min-height:64px;font-size:20px}
+@media(orientation:portrait) and (min-width:600px){.karts span{width:30vw;height:30vw}.katt h1{font-size:8vw}.katt p{font-size:3.2vw;max-width:80vw}.klang button{font-size:22px;padding:16px 28px}}
+</style>`);
+{const _c=cart;cart=function(){if(isKiosk()&&!KQR)S.pm='cash';_c();if(!isKiosk())return;
+  if(!KQR)$('pmw')?.remove();
+  for(const id of ['kn','nt']){const x=$(id);if(x){x.previousElementSibling?.classList.contains('lab')&&x.previousElementSibling.remove();x.remove()}}
+  const kn=document.querySelector('.kpaynote span');if(kn&&!KQR)kn.textContent=t('k_pay')}}
+{const _p=place;place=function(){if(isKiosk()&&!KQR)S.pm='cash';return _p()}}
+{const _k=kioskLayer;kioskLayer=function(){_k();const n=document.querySelector('.kdn');if(n&&AP.done&&n.textContent!=kNum(AP.done.id))n.textContent=kNum(AP.done.id);
+  if(AP.att)document.querySelectorAll('.karts span').forEach((el,i)=>{const k=['lav','cp','pl'][i];if(k&&!el.querySelector('img'))el.innerHTML=`<img src="/media/p/${k}.webp" alt="">`})}}
+
 boot().then(()=>sb.auth.onAuthStateChange((_,s)=>{setTimeout(async()=>{S.me=s?.user||null;S.pf=null;if(S.me){await loadPf();await loadOrd();await loadUsed();nxBoot()}else{S.used=0;S.ord=[];S.v='menu';if(S.ch){sb.removeChannel(S.ch);S.ch=null}if(S.chNt){sb.removeChannel(S.chNt);S.chNt=null}S.ntOn=null;S.nt=[]}render()},0)}));
 addEventListener('load',()=>swInit());
 </script>
